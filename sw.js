@@ -1,5 +1,5 @@
 /* Offline-Cache: online immer die neueste Version, offline die gespeicherte */
-const CACHE = 'rezeptbuch-v3';
+const CACHE = 'rezeptbuch-v4';
 const FILES = ['./', 'index.html', 'style.css', 'data.js', 'bausteine.js', 'baukasten.js', 'entdecken.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -63,14 +63,14 @@
       case 'sauce': {
         const open = B.SAUCES.filter(s => K.sauceAllowed(s, sel.form));
         return '<h2>Welche Soße?</h2>' + [...new Set(open.map(s => s.family))].map(f =>
-          `<h3 class="family">${esc(f)}</h3>` + tiles(open.filter(s => s.family === f), is('sauce'), s => `ca. ${s.min} Min.`)).join('') +
-          '<h3 class="family"></h3>' + none('sauce', 'Ohne Soße');
+          `<h3>${esc(f)}</h3>` + tiles(open.filter(s => s.family === f), is('sauce'), s => `ca. ${s.min} Min.`)).join('') +
+          '<h3></h3>' + none('sauce', 'Ohne Soße');
       }
       default: {
         const open = B.TOPPINGS.filter(t => K.toppingAllowed(t, sel));
         return `<h2>Toppings <span class="muted">bis zu ${K.MAX_TOP}</span></h2><p class="muted">Faustregel: einmal knusprig, einmal frisch oder sauer.</p>` +
           [['knusprig', 'Knusprig'], ['frisch', 'Frisch'], ['wuerzig', 'Würzig & sauer']].map(([g, n]) =>
-            `<h3 class="family">${n}</h3>` + tiles(open.filter(t => t.group === g), is('toppings'))).join('');
+            `<h3>${n}</h3>` + tiles(open.filter(t => t.group === g), is('toppings'))).join('');
       }
     }
   }
