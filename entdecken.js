@@ -38,13 +38,13 @@
   function tile(id, name, on, sub = '', star = false) {
     const long = blocked(current, id) && !(Array.isArray(sel[current]) && sel[current].length >= (current === 'veg' ? K.MAX_VEG : K.MAX_TOP));
     if (long) sub = 'über 60 Min.';
-    return `<button data-bk="pick" data-id="${id}" aria-pressed="${on}" ${long ? 'disabled' : ''}><span>${star ? '★ ' : ''}${esc(name)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+    return `<button data-bk="pick" data-id="${id}" aria-pressed="${on}" class="${star ? 'match' : ''}" ${long ? 'disabled' : ''}><span class="name">${esc(name)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}${star ? '<i aria-label="passt zur Richtung">★</i>' : ''}</button>`;
   }
 
   // Passendes zur Würzwelt nach vorn
   const sorted = list => world ? [...list].sort((a, b) => b.worlds.includes(world) - a.worlds.includes(world)) : list;
   const tiles = (list, selected, sub) => `<div class="tiles">${sorted(list).map(x =>
-    tile(x.id, x.name, selected(x.id), sub ? sub(x) : '', !!world && x.worlds.includes(world))).join('')}</div>`;
+    tile(x.id, x.short || x.name, selected(x.id), sub ? sub(x) : '', !!world && x.worlds.includes(world))).join('')}</div>`;
 
   function body() {
     const is = key => id => [].concat(sel[key] === undefined ? [] : sel[key]).includes(id);
@@ -63,14 +63,14 @@
       case 'sauce': {
         const open = B.SAUCES.filter(s => K.sauceAllowed(s, sel.form));
         return '<h2>Welche Soße?</h2>' + [...new Set(open.map(s => s.family))].map(f =>
-          `<h3>${esc(f)}</h3>` + tiles(open.filter(s => s.family === f), is('sauce'), s => `ca. ${s.min} Min.`)).join('') +
-          '<h3></h3>' + none('sauce', 'Ohne Soße');
+          `<h3 class="family">${esc(f)}</h3>` + tiles(open.filter(s => s.family === f), is('sauce'), s => `ca. ${s.min} Min.`)).join('') +
+          '<h3 class="family"></h3>' + none('sauce', 'Ohne Soße');
       }
       default: {
         const open = B.TOPPINGS.filter(t => K.toppingAllowed(t, sel));
         return `<h2>Toppings <span class="muted">bis zu ${K.MAX_TOP}</span></h2><p class="muted">Faustregel: einmal knusprig, einmal frisch oder sauer.</p>` +
           [['knusprig', 'Knusprig'], ['frisch', 'Frisch'], ['wuerzig', 'Würzig & sauer']].map(([g, n]) =>
-            `<h3>${n}</h3>` + tiles(open.filter(t => t.group === g), is('toppings'))).join('');
+            `<h3 class="family">${n}</h3>` + tiles(open.filter(t => t.group === g), is('toppings'))).join('');
       }
     }
   }
@@ -109,9 +109,9 @@
     view.innerHTML = `<header><a class="btn" href="#/">‹ Rezepte</a><span class="grow"></span><button data-bk="reset">Neu anfangen</button></header>
       <nav class="steps">${STEPS.map(([key, name]) => {
         const locked = (key !== 'base' && !sel.base) || (!['base', 'protein', 'form'].includes(key) && !sel.form);
-        return `<button data-bk="step" data-id="${key}" ${locked ? 'disabled' : ''} ${key === current ? 'aria-current="step"' : ''}>${name}${key !== 'rezept' && label(key) ? `<small>${esc(label(key))}</small>` : ''}</button>`;
+        return `<button data-bk="step" data-id="${key}" ${locked ? 'disabled' : ''} ${key === current ? 'aria-current="step"' : ''}><small>${name}</small><span>${key === 'rezept' ? 'ansehen' : esc(label(key)) || '–'}</span></button>`;
       }).join('')}</nav>
-      ${isResult ? '' : `<div class="chips tags" aria-label="Würzwelt">${[['', 'Alle Richtungen'], ...Object.entries(B.WORLDS)].map(([id, n]) => `<button data-bk="world" data-id="${id}" aria-pressed="${world === id}">${esc(n)}</button>`).join('')}</div>`}
+      ${isResult ? '' : `<div class="chips tags worlds" aria-label="Würzwelt">${[['', 'Alle Richtungen'], ...Object.entries(B.WORLDS)].map(([id, n]) => `<button data-bk="world" data-id="${id}" aria-pressed="${world === id}">${esc(n)}</button>`).join('')}</div>`}
       ${isResult ? result() : body() + `<div class="bar">
         <button data-bk="dice">${rolled.size ? 'Neu würfeln' : 'Rest würfeln'}</button>
         ${canNext ? `<button class="primary" data-bk="step" data-id="${next[0]}">Weiter: ${next[1]}</button>` : ready() ? '<button class="primary" data-bk="step" data-id="rezept">Rezept ansehen</button>' : ''}</div>`}`;

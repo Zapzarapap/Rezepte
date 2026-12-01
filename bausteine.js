@@ -204,6 +204,21 @@
   const TITLES = { dinkel: 'Dinkelnudeln', fladen: 'selbstgemachten Fladen', spaetzle: 'Spätzle', steak: 'Steak', stampf: 'Kartoffelstampf' };
   [...BASES, ...PROTEINS].forEach(x => { if (TITLES[x.id]) x.title = TITLES[x.id]; });
 
+  // short: Beschriftung der Auswahlfelder (kürzer, mit weichen Trennstellen \u00AD)
+  const SHORT = {
+    dinkel: 'Dinkel & Vollkorn', salzkartoffeln: 'Salz\u00ADkartoffeln', stampf: 'Kartoffel\u00ADstampf', ofenkartoffeln: 'Ofen\u00ADkartoffeln',
+    suesskartoffel: 'Süß\u00ADkartoffel', spaetzle: 'Spätzle', fladen: 'Eigene Fladen', brust: 'Hähnchen\u00ADbrust', keule: 'Hähnchen\u00ADoberkeule',
+    gemischt: 'Gemischtes Hack', steak: 'Steak & Grillgut', zuckerschoten: 'Zucker\u00ADschoten',
+    guacamole: 'Guacamole', cocktail: 'Cocktail', knoblauch: 'Knoblauch & Kräuter', zitrone: 'Zitrone',
+    tomate: 'Klassisch', tomatesahne: 'Mit Sahne', tomategemuese: 'Mit Gemüse', zitroneparmesan: 'Zitrone & Parmesan',
+    frischkaese: 'Frischkäse & Kräuter', paprikarahm: 'Paprika\u00ADrahm', curry: 'Curry', kokostomate: 'Mit Tomate',
+    sojahonig: 'Soja, Honig, Knoblauch', fivespice: 'Five Spice', cremebrokkoli: 'Brokkoli', cremekuerbis: 'Möhre & Kürbis',
+    cremeblumenkohl: 'Blumen\u00ADkohl', broesel: 'Butter\u00ADbrösel', sesam: 'Sesam', nuesse: 'Nüsse', roestzwiebeln: 'Röst\u00ADzwiebeln',
+    croutons: 'Croutons', eisberg: 'Eisberg\u00ADsalat', gurke: 'Gurke', lauch: 'Frühlings\u00ADzwiebeln', kraeuter: 'Kräuter',
+    pickles: 'Pickle-Zwiebeln', gurkenpickles: 'Gurken\u00ADpickles'
+  };
+  [...BASES, ...PROTEINS, ...VEG, ...SAUCES, ...TOPPINGS].forEach(x => { if (SHORT[x.id]) x.short = SHORT[x.id]; });
+
   const api = { WORLDS, FORMS, BASES, PROTEINS, VEG, SAUCES, TOPPINGS };
   if (typeof module !== 'undefined') module.exports = api;
   else root.BAUSTEINE = api;
