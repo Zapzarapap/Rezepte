@@ -32,7 +32,7 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
 |---|---|
 | `id` | eindeutig, Titel in Kleinbuchstaben mit Bindestrichen, ohne Umlaute. Bei Änderungen beibehalten |
 | `category` | eine Unterkategorie aus der Liste unten |
-| `tags` | mit Komma getrennt, zum Filtern: Nudeln, Reis, Kartoffeln, Gnocchi, Rind, Schwein, Hähnchen, Wurst, Lachs, Fisch, Suppe, Fleischlos. Weitere sind möglich. `Suppe` bei jeder Suppe. `Fleischlos` bei herzhaften Rezepten ohne Fleischstücke, Brühe aus Fleisch ist dabei erlaubt |
+| `tags` | mit Komma getrennt, zum Filtern: Basis: Nudeln, Reis, Kartoffeln, Gnocchi, Couscous & Bulgur, Wraps. Protein: Rind, Schwein, Hähnchen, Wurst, Fisch, Lachs, Fleischlos. Außerdem: Suppe. Weitere sind möglich. `Suppe` bei jeder Suppe. `Fleischlos` bei herzhaften Rezepten ohne Fleischstücke und ohne Fisch, Brühe aus Fleisch ist dabei erlaubt. `Lachs` bekommt immer auch `Fisch` |
 | `servings` | nur eine Zahl für Portionen (dann umrechenbar), sonst Text wie `2,5 L` |
 | `effort` | `1` bis `5` oder leer |
 | `hint` | Text hinter "Wichtig:" |
@@ -46,7 +46,7 @@ Die Oberkategorie ergibt sich aus der Unterkategorie (`GROUPS` in `data.js`).
 
 | Oberkategorie | Unterkategorien |
 |---|---|
-| Hauptgerichte | Pasta, Reis, Kartoffeln & Gnocchi, Fleisch & Fisch, Suppen & Eintöpfe |
+| Hauptgerichte | Pasta, Reis & Getreide, Kartoffeln & Gnocchi, Fleisch & Fisch, Suppen & Eintöpfe |
 | Kleines & Snacks | Brote & Frühstück, Salate, Snacks |
 | Beilagen & Soßen | Beilagen, Soßen & Dips |
 | Backen & Süßes | Kuchen & Kekse, Teige & Cremes, Desserts |

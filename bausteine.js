@@ -17,7 +17,7 @@
 
   const base = (id, name, category, tags, forms, ing, methods, worlds = '') => ({ id, name, category, tags, forms: forms.split(' '), ing, methods, worlds: worlds.split(' ').filter(Boolean) });
   const BASES = [
-    base('reis', 'Reis', 'Reis', 'Reis', 'teller pfanne wok ofen salat', ['150 g Reis'],
+    base('reis', 'Reis', 'Reis & Getreide', 'Reis', 'teller pfanne wok ofen salat', ['150 g Reis'],
       { reiskocher: m(25, 'Reis waschen und im Reiskocher garen') }, 'asia med'),
     base('nudeln', 'Nudeln', 'Pasta', 'Nudeln', 'teller pfanne salat', ['200 g Nudeln'],
       { topf: m(18, 'Salzwasser aufkochen und die Nudeln nach Packung bissfest kochen. Eine Tasse Kochwasser aufheben') }, 'mild med'),
@@ -42,15 +42,15 @@
     base('suesskartoffel', 'Süßkartoffel', 'Kartoffeln & Gnocchi', 'Kartoffeln', 'teller ofen salat', ['600 g Süßkartoffeln'], {
       airfryer: m(24, 'Süßkartoffeln würfeln, mit Öl und Salz mischen und bei 190 °C ca. 18 Minuten backen, einmal schütteln'),
       ofen: m(32, 'Süßkartoffeln würfeln, mit Öl und Salz mischen, aufs Blech geben und ca. 28 Minuten backen') }, 'med'),
-    base('couscous', 'Couscous', 'Reis', '', 'teller pfanne ofen salat', ['150 g Couscous', '200 ml heiße Gemüsebrühe'],
+    base('couscous', 'Couscous', 'Reis & Getreide', 'Couscous & Bulgur', 'teller pfanne ofen salat', ['150 g Couscous', '200 ml heiße Gemüsebrühe'],
       { schuessel: m(10, 'Couscous in einer Schüssel mit heißer Brühe übergießen, abgedeckt 5 Minuten quellen lassen und mit einer Gabel lockern') }, 'med'),
-    base('bulgur', 'Bulgur', 'Reis', '', 'teller ofen salat', ['150 g Bulgur', '350 ml Gemüsebrühe'],
+    base('bulgur', 'Bulgur', 'Reis & Getreide', 'Couscous & Bulgur', 'teller ofen salat', ['150 g Bulgur', '350 ml Gemüsebrühe'],
       { topf: m(18, 'Bulgur mit der Brühe aufkochen und bei kleiner Hitze zugedeckt ca. 12 Minuten quellen lassen') }, 'med'),
     base('spaetzle', 'Spätzle oder Schupfnudeln', 'Pasta', 'Nudeln', 'teller pfanne', ['400 g Spätzle oder Schupfnudeln (Kühlregal)'],
       { pfanne: m(8, 'Spätzle bzw. Schupfnudeln in etwas Butter goldgelb braten') }, 'ost mild'),
-    base('wraps', 'Wraps', 'Snacks', '', 'wrap', ['4 Wraps'],
+    base('wraps', 'Wraps', 'Snacks', 'Wraps', 'wrap', ['4 Wraps'],
       { kalt: m(3, 'Wraps kurz vor dem Füllen in der Mikrowelle erwärmen') }),
-    base('fladen', 'Selbstgemachte Fladen', 'Snacks', '', 'wrap teller', ['200 g Mehl', '150 g Joghurt', '1 TL Backpulver', '0,5 TL Salz'],
+    base('fladen', 'Selbstgemachte Fladen', 'Snacks', 'Wraps', 'wrap teller', ['200 g Mehl', '150 g Joghurt', '1 TL Backpulver', '0,5 TL Salz'],
       { pfanne: m(15, 'Mehl, Joghurt, Backpulver und Salz verkneten, in 4 Stücke teilen, dünn ausrollen und in der heißen, leicht geölten Pfanne je 1–2 Minuten pro Seite backen. Unter einem Tuch warm halten') }, 'med')
   ];
 
@@ -79,7 +79,7 @@
         pfanne: m(20, 'Hack mit Ei, Bröseln, Salz und Pfeffer verkneten, kleine Bällchen formen und rundum ca. 12 Minuten braten, bis sie durch sind'),
         airfryer: m(22, 'Hack mit Ei, Bröseln, Salz und Pfeffer verkneten, Bällchen formen und bei 180 °C ca. 12–14 Minuten garen'),
         ofen: m(30, 'Hack mit Ei, Bröseln, Salz und Pfeffer verkneten, Bällchen formen, mit aufs Blech setzen und ca. 22 Minuten backen') }, 'med ost'),
-    protein('lachs', 'Lachs', 'Lachs', 'teller pfanne ofen wrap salat', ['250 g Lachsfilet'],
+    protein('lachs', 'Lachs', 'Fisch, Lachs', 'teller pfanne ofen wrap salat', ['250 g Lachsfilet'],
       { teller: 'airfryer pfanne', pfanne: 'pfanne', ofen: 'ofen', wrap: 'airfryer pfanne', salat: 'airfryer pfanne' }, {
         pfanne: m(10, 'Lachs trocken tupfen, salzen, auf der Hautseite ca. 5 Minuten braten, wenden und 2–3 Minuten fertig garen. Herausnehmen'),
         airfryer: m(15, 'Lachs mit Öl, Salz und Pfeffer bei 180 °C ca. 10–12 Minuten garen'),

@@ -13,6 +13,7 @@
   const picked = new Set();      // gewählte Tags
   const session = {};            // abgehakte Zeilen und Portionen je Rezept
   let dirty = false, lastHash = '';
+  let filterOpen = false;
   let draft = null;              // Vorschlag aus "Entdecken"
 
   function load() {
@@ -73,11 +74,16 @@
       (broken ? `<p class="danger">Die gespeicherten Daten waren nicht lesbar. Eine Kopie liegt im Browserspeicher unter "${KEY}.defekt". Importiere dein letztes Backup.</p>` : '') +
       `<a class="discover" href="#/entdecken/base"><strong>Entdecken</strong><span>Neues Gericht zusammenklicken oder würfeln</span></a>` +
       (recipes.length ? `<input type="search" id="q" placeholder="Rezept, Zutat oder Tag suchen" aria-label="Suchen" value="${esc(query)}">
-        <div class="chips" id="groups"></div><div class="chips tags" id="tags" aria-label="Nach Tags filtern"></div><div id="list"></div>`
+        <h3>Was willst du essen?</h3><div class="tiles groups" id="groups"></div>
+        <details class="filter" id="filter" ${filterOpen ? 'open' : ''}><summary></summary><div id="tags"></div></details>
+        <div id="list"></div>`
         : `<div class="empty"><h2>Noch keine Rezepte</h2><p class="muted">Leg ein Rezept an oder importiere eine Datei.</p>
            <button class="primary" data-act="import">Datei importieren</button></div>`) +
       `<a class="btn primary fab" href="#/neu">+ Neues Rezept</a>`;
-    if (recipes.length) renderList();
+    if (!recipes.length) return;
+    const filter = document.getElementById('filter');
+    filter.addEventListener('toggle', () => { filterOpen = filter.open; });
+    renderList();
   }
 
   function renderList() {
@@ -94,17 +100,33 @@
     const rank = t => { const i = RB.TAGS.indexOf(t); return i < 0 ? RB.TAGS.length : i; };
     offered.sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, 'de'));
 
-    const keepFocus = document.activeElement && document.activeElement.closest('.chips') ? { ...document.activeElement.dataset } : null;
-    document.getElementById('groups').innerHTML = ['', ...groups()].map(g => chip('group', g, g || 'Alle', g === group)).join('');
-    document.getElementById('tags').innerHTML = offered.map(t => chip('tag', t, t, picked.has(t))).join('');
+    const active = document.activeElement;
+    const keepFocus = active && active.closest('#groups, #tags') ? { ...active.dataset } : null;
+    document.getElementById('groups').innerHTML = ['', ...groups()].map(g => {
+      const n = g ? recipes.filter(r => RB.groupOf(r.category) === g).length : recipes.length;
+      return `<button data-group="${esc(g)}" aria-pressed="${g === group}"><span class="name">${esc(g || 'Alles')}</span><small>${n} ${n === 1 ? 'Rezept' : 'Rezepte'}</small></button>`;
+    }).join('');
+
+    // Eigene Tags kommen zur letzten Gruppe
+    const rows = RB.TAG_GROUPS.map(([name, tags], i) => {
+      const own = i === RB.TAG_GROUPS.length - 1 ? offered.filter(t => !RB.TAGS.includes(t)) : [];
+      const here = offered.filter(t => tags.includes(t) || own.includes(t));
+      return here.length ? `<h3>${esc(name)}</h3><div class="chips tags">${here.map(t => chip('tag', t, t, picked.has(t))).join('')}</div>` : '';
+    }).join('');
+    const filter = document.getElementById('filter');
+    filter.hidden = !offered.length;
+    filter.querySelector('summary').innerHTML = `<span><strong>Filtern</strong><small>${picked.size ? esc([...picked].join(', ')) : 'nach Basis, Protein und mehr'}</small></span>`;
+    filter.classList.toggle('active', !!picked.size);
+    document.getElementById('tags').innerHTML = rows + (picked.size ? '<button class="reset" data-act="clear">Filter zurücksetzen</button>' : '');
     if (keepFocus) {
-      const again = [...view.querySelectorAll('.chips button')].find(b => b.dataset.group === keepFocus.group && b.dataset.tag === keepFocus.tag);
+      const again = [...view.querySelectorAll('#groups button, #tags button')].find(b => b.dataset.group === keepFocus.group && b.dataset.tag === keepFocus.tag);
       if (again) again.focus({ preventScroll: true });
     }
 
     const card = r => `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings), effortLabel(r.effort)].filter(Boolean).join(' · '))}</span>${r.tags ? `<span class="muted tagline">${esc(RB.tagList(r.tags).join(' · '))}</span>` : ''}</a></li>`;
+    const count = (picked.size || terms.length) && hits.length ? `<p class="muted">${hits.length} Treffer</p>` : '';
     document.getElementById('list').innerHTML = hits.length
-      ? groups().map(g => {
+      ? count + groups().map(g => {
         const inside = hits.filter(r => RB.groupOf(r.category) === g);
         if (!inside.length) return '';
         const subs = categories().filter(c => inside.some(r => r.category === c));
@@ -376,6 +398,7 @@
     }
     const act = b.dataset.act;
     if (act === 'import') fileInput.click();
+    else if (act === 'clear') { picked.clear(); renderList(); }
     else if (act === 'md' || act === 'json' || act === 'pdf') exportFile(act, b.dataset.id);
     else if (act === 'less' || act === 'more') {
       const r = recipes.find(x => x.id === id);

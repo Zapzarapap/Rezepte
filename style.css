@@ -33,6 +33,22 @@ input[type=text], input[type=search], select, textarea { width: 100%; font: 400 
 textarea { resize: vertical; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
 .chips button, .suggest button { border-radius: 22px; font-size: .9rem; }
+.tiles.groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.groups button { min-height: 60px; padding: 8px 12px; }
+.groups button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.filter { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.filter.active { border-color: var(--accent); }
+.filter summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 14px; cursor: pointer; border-radius: 12px; }
+.filter summary::-webkit-details-marker { display: none; }
+.filter summary span { flex: 1; min-width: 0; }
+.filter summary strong { display: block; font: 700 1rem/1.35 var(--serif); }
+.filter summary small { display: block; font-size: .78rem; color: var(--muted); }
+.filter summary::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.filter[open] summary::after { transform: rotate(225deg); }
+#tags { border-top: 1px solid var(--line); padding: 0 14px 14px; }
+#tags h3 { margin: 14px 0 0; }
+#tags .chips { padding-top: 6px; }
+#tags .reset { width: 100%; margin-top: 16px; }
 .tags button, .suggest button { min-height: 36px; padding: 4px 12px; font-size: .85rem; }
 .chips button[aria-pressed=true], .suggest button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 h2.group { border-bottom: 2px solid var(--accent); padding-bottom: 4px; }

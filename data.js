@@ -6,7 +6,7 @@
 
   // Oberkategorien nach Anlass. Gespeichert wird nur die Unterkategorie.
   const GROUPS = [
-    ['Hauptgerichte', ['Pasta', 'Reis', 'Kartoffeln & Gnocchi', 'Fleisch & Fisch', 'Suppen & Eintöpfe']],
+    ['Hauptgerichte', ['Pasta', 'Reis & Getreide', 'Kartoffeln & Gnocchi', 'Fleisch & Fisch', 'Suppen & Eintöpfe']],
     ['Kleines & Snacks', ['Brote & Frühstück', 'Salate', 'Snacks']],
     ['Beilagen & Soßen', ['Beilagen', 'Soßen & Dips']],
     ['Backen & Süßes', ['Kuchen & Kekse', 'Teige & Cremes', 'Desserts']],
@@ -14,7 +14,14 @@
   ];
   const OTHER = 'Sonstiges';
   const CATEGORIES = GROUPS.flatMap(g => g[1]);
-  const TAGS = ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Lachs', 'Fisch', 'Suppe', 'Fleischlos'];
+  // Tags in der Reihenfolge, in der sie zum Filtern angeboten werden. Eigene Tags landen in der letzten Gruppe.
+  const TAG_GROUPS = [
+    ['Basis', ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Couscous & Bulgur', 'Wraps']],
+    ['Protein', ['Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Fisch', 'Lachs', 'Fleischlos']],
+    ['Außerdem', ['Suppe']]
+  ];
+  const TAGS = TAG_GROUPS.flatMap(g => g[1]);
+  const OLD_CATEGORIES = { Reis: 'Reis & Getreide' };
 
   const groupOf = c => (GROUPS.find(g => g[1].includes(c)) || [OTHER])[0];
 
@@ -36,17 +43,25 @@
 
   const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+  // Lachs ist immer auch Fisch, und Fisch zählt nicht als fleischlos
+  function recipeTags(value) {
+    let t = tagList(value);
+    if (t.includes('Lachs') && !t.includes('Fisch')) t.splice(t.indexOf('Lachs'), 0, 'Fisch');
+    if (t.includes('Fisch')) t = t.filter(x => x !== 'Fleischlos');
+    return t;
+  }
+
   function normalize(r) {
     const s = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).replace(/\r\n?/g, '\n').trim();
     return {
       id: /^[\w-]{1,64}$/.test(r.id || '') ? r.id : newId(),
       title: s(r.title) || 'Unbenannt',
-      category: s(r.category) || NO_CAT,
+      category: OLD_CATEGORIES[s(r.category)] || s(r.category) || NO_CAT,
       servings: s(r.servings),
       time: s(r.time),
       effort: /^[1-5]$/.test(s(r.effort)) ? s(r.effort) : '',
       hint: s(r.hint),
-      tags: tagList(r.tags).join(', '),
+      tags: recipeTags(r.tags).join(', '),
       ingredients: s(r.ingredients),
       steps: s(r.steps),
       notes: s(r.notes),
@@ -313,7 +328,7 @@
     });
   }
 
-  const api = { NO_CAT, OTHER, GROUPS, CATEGORIES, TAGS, groupOf, tagList, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
+  const api = { NO_CAT, OTHER, GROUPS, CATEGORIES, TAGS, TAG_GROUPS, groupOf, tagList, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
   if (typeof module !== 'undefined') module.exports = api;
   else root.RB = api;
 })(this);
