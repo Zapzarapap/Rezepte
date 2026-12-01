@@ -4,6 +4,15 @@
 
   const NO_CAT = 'Ohne Kategorie';
 
+  // Reihenfolge wie im gedruckten Rezeptbuch
+  const CATEGORIES = ['Frühstück', 'Snacks & Fingerfood', 'Suppen & Eintöpfe', 'Salate', 'Pasta', 'Reisgerichte',
+    'Kartoffelgerichte', 'Fleischgerichte', 'Fischgerichte', 'Beilagen', 'Saucen, Dips & Aufstriche', 'Desserts & Süßes', 'Getränke'];
+
+  function compareCategories(a, b) {
+    const pos = c => { const i = CATEGORIES.indexOf(c); return i < 0 ? CATEGORIES.length : i; };
+    return pos(a) - pos(b) || a.localeCompare(b, 'de');
+  }
+
   const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   function normalize(r) {
@@ -14,6 +23,8 @@
       category: s(r.category) || NO_CAT,
       servings: s(r.servings),
       time: s(r.time),
+      effort: /^[1-5]$/.test(s(r.effort)) ? s(r.effort) : '',
+      hint: s(r.hint),
       ingredients: s(r.ingredients),
       steps: s(r.steps),
       notes: s(r.notes),
@@ -28,7 +39,7 @@
     ['steps', /^(zubereitung|anleitung|arbeitsschritte|schritte|so geht'?s|instructions)\b/i],
     ['notes', /^(notizen|notiz|tipps?|hinweise?|anmerkung(en)?|notes)\b/i]
   ];
-  const META = /^(kategorie|category|portionen|portion|personen|servings|zeit|dauer|gesamtzeit|zubereitungszeit|time)\s*:\s*(.*)$/i;
+  const META = /^(aufwand|wichtig|kategorie|category|portionen|portion|personen|servings|zeit|dauer|gesamtzeit|zubereitungszeit|time)\s*:\s*(.*)$/i;
   const GENERIC = /(rezept|kochbuch|sammlung|export|^untitled)/i;
 
   const plain = t => t
@@ -50,7 +61,9 @@
     const k = key.toLowerCase();
     const v = plain(value);
     if (!v) return;
-    if (k.startsWith('kat') || k === 'category') target.category = v.split(',')[0].trim();
+    if (k === 'aufwand') target.effort = (v.match(/[1-5]/) || [''])[0];
+    else if (k === 'wichtig') target.hint = v;
+    else if (k.startsWith('kat') || k === 'category') target.category = CATEGORIES.includes(v) ? v : v.split(',')[0].trim();
     else if (/^(portion|person|serv)/.test(k)) target.servings = v;
     else target.time = v;
   }
@@ -88,6 +101,7 @@
             title: top.text,
             category: pending.category || (parent && parent.text) || fallback.category || '',
             servings: pending.servings || '', time: pending.time || '',
+            effort: pending.effort || '', hint: pending.hint || '',
             ingredients: [], steps: [], notes: intro.slice()
           };
           recipes.push(cur);
@@ -96,6 +110,7 @@
           cur = {
             title: fallback.title || 'Unbenannt', category: pending.category || fallback.category || '',
             servings: pending.servings || '', time: pending.time || '',
+            effort: pending.effort || '', hint: pending.hint || '',
             ingredients: [], steps: [], notes: intro.slice()
           };
           recipes.push(cur);
@@ -137,6 +152,10 @@
         ? line.split('|').map(c => c.trim()).filter(Boolean).join(' ')
         : line.replace(/^([-*+•]\s+(\[[ xX]?\]\s*)?|\d{1,2}[.)]\s+|\[[ xX]?\]\s*|>\s*)/, '');
       item = plain(item);
+      // Eingerückte Listenpunkte in der Zubereitung sind Unterschritte
+      if (item && section === 'steps' && cur.steps.length && /^(\s{2,}|\t)\s*([-*+•]|\d{1,2}[.)]|[a-z]\))\s+/.test(raw)) {
+        item = '- ' + item.replace(/^[a-z]\)\s+/, '');
+      }
       if (item) cur[section].push(item);
     }
     dropUnused();
@@ -215,12 +234,15 @@
       const out = ['# ' + r.title, '', 'Kategorie: ' + r.category];
       if (r.servings) out.push('Portionen: ' + r.servings);
       if (r.time) out.push('Zeit: ' + r.time);
+      if (r.effort) out.push('Aufwand: ' + r.effort);
+      if (r.hint) out.push('Wichtig: ' + r.hint.replace(/\n/g, ' '));
       const block = (heading, body, bullet) => {
         out.push('', '## ' + heading, '');
         let n = 0;
         for (const l of body.split('\n').map(x => x.trim()).filter(Boolean)) {
           const g = groupName(l);
           if (g !== null) { out.push('', '### ' + g); n = 0; }
+          else if (!bullet && l.startsWith('- ')) out.push('   ' + l);
           else out.push((bullet || ++n + '.') + ' ' + l);
         }
       };
@@ -235,7 +257,7 @@
 
   /* Zwischenüberschrift: "### Sauce" oder "Sauce:" */
   function groupName(line) {
-    const m = line.match(/^#{1,6}\s*(.*)$/) || line.match(/^([^\d].{0,40}):$/);
+    const m = line.match(/^#{1,6}\s*(.*)$/) || line.match(/^([^\d-].{0,40}):$/);
     return m ? m[1].replace(/:$/, '') : null;
   }
 
@@ -267,7 +289,7 @@
     });
   }
 
-  const api = { NO_CAT, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
+  const api = { NO_CAT, CATEGORIES, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
   if (typeof module !== 'undefined') module.exports = api;
   else root.RB = api;
 })(this);

@@ -1,0 +1,109 @@
+\documentclass[a4paper,11pt]{article}
+
+% ============================================================
+%  REZEPTBUCH – Layout & Struktur
+%  Compiler: pdfLaTeX (zweimal kompilieren für das Inhaltsverzeichnis)
+% ============================================================
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{etoolbox}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{akzent}{HTML}{B5532A}   % Akzentfarbe: hier ändern
+\setcounter{secnumdepth}{0}          % keine Kapitelnummern
+\setcounter{tocdepth}{2}             % Kategorien + Rezepte im Inhaltsverzeichnis
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+
+% ---------- Überschriften ----------
+% Kategorie (\section) = zentrierte Trennseite
+\titleformat{\section}[block]
+  {\centering\fontsize{34}{40}\selectfont\bfseries\sffamily\color{akzent}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{0pt}
+% Rezepttitel (\subsection)
+\titleformat{\subsection}
+  {\huge\bfseries\sffamily\color{akzent}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{0pt}{10pt}
+
+% ---------- Listen ----------
+\setlist{nosep}
+\setlist[itemize,1]{leftmargin=1.2em,itemsep=3pt,label=\textcolor{akzent}{\textbullet}}
+\setlist[enumerate,1]{leftmargin=1.6em,itemsep=5pt,label=\textcolor{akzent}{\bfseries\arabic*.}}
+\setlist[enumerate,2]{leftmargin=1.4em,itemsep=2pt,topsep=3pt,label=\alph*)}
+
+% ---------- Aufwand: 1 = sehr gering ... 5 = sehr hoch ----------
+\newcommand{\pf}{\textcolor{akzent}{$\bullet$}}
+\newcommand{\pe}{\textcolor{gray!45}{$\bullet$}}
+\newcommand{\aufwand}[1]{%
+  \ifcase#1\or
+    \pf\,\pe\,\pe\,\pe\,\pe\or
+    \pf\,\pf\,\pe\,\pe\,\pe\or
+    \pf\,\pf\,\pf\,\pe\,\pe\or
+    \pf\,\pf\,\pf\,\pf\,\pe\or
+    \pf\,\pf\,\pf\,\pf\,\pf\fi}
+
+% ---------- Rezeptbausteine ----------
+% \rezeptkopf{Titel}{Zeit}{Aufwand 1-3}{Menge/Portionen (darf leer sein)}
+\newcommand{\rezeptkopf}[4]{%
+  \clearpage
+  \subsection{#1}
+  \noindent\textcolor{akzent}{\rule{\linewidth}{1pt}}\par\vspace{5pt}
+  \noindent\textbf{Zeit:} #2\hfill\textbf{Aufwand:} \aufwand{#3}%
+  \ifblank{#4}{}{\hfill\textbf{Menge:} #4}\par
+  \vspace{5pt}\noindent\textcolor{akzent}{\rule{\linewidth}{0.4pt}}\par\bigskip}
+
+% Optionaler Hinweis unter dem Kopf: \hinweis{Text}
+\newcommand{\hinweis}[1]{\noindent\textcolor{akzent}{\textbf{Wichtig:}} #1\par\bigskip}
+
+% Bild (später nutzen): \rezeptbild{bilder/dateiname.jpg}
+\newcommand{\rezeptbild}[1]{%
+  \begin{center}\includegraphics[width=\linewidth,height=6cm,keepaspectratio]{#1}\end{center}\bigskip}
+
+% Titel für Spalten
+\newcommand{\blocktitel}[1]{{\large\bfseries\sffamily\color{akzent}#1}\par\vspace{6pt}}
+
+% Linke Spalte: Zutaten (darin: \zutatengruppe{Name} und \basics als Zwischenüberschrift)
+\newcommand{\zutatengruppe}[1]{\vspace{5pt}\item[]\hspace*{-\leftmargin}\textbf{\textcolor{akzent}{#1}}}
+\newcommand{\basics}{\zutatengruppe{Basics}}
+\newenvironment{zutaten}
+  {\noindent\begin{minipage}[t]{0.36\textwidth}\raggedright\blocktitel{Zutaten}\begin{itemize}}
+  {\end{itemize}\end{minipage}\hfill}
+
+% Rechte Spalte: Zubereitung (nummerierte Schritte, Unterschritte mit verschachteltem enumerate)
+\newenvironment{zubereitung}
+  {\begin{minipage}[t]{0.58\textwidth}\raggedright\blocktitel{Zubereitung}\begin{enumerate}}
+  {\end{enumerate}\end{minipage}\par}
+
+% Kategorie-Trennseite: \kategorie{Name}
+\newcommand{\kategorie}[1]{\clearpage\thispagestyle{empty}%
+  \vspace*{\fill}\section{#1}\vspace*{\fill}}
+
+\begin{document}
+
+% ---------- Titelseite ----------
+\begin{titlepage}
+  \centering
+  \vspace*{6cm}
+  {\fontsize{44}{52}\selectfont\bfseries\sffamily\color{akzent} Rezeptsammlung\par}
+  \vspace{0.6cm}
+  \textcolor{akzent}{\rule{6cm}{1.2pt}}\par
+  \vspace{0.8cm}
+  {\Large %%AUTOR%%\par}
+  \vfill
+  {\large \today\par}
+\end{titlepage}
+
+% ---------- Inhaltsverzeichnis ----------
+\clearpage
+\tableofcontents
+
+%%REZEPTE%%
+\end{document}

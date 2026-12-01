@@ -25,8 +25,8 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: c
   display: flex; gap: 8px; align-items: center; }
 header .grow { flex: 1; }
 header h1 { margin: 0; }
-input[type=text], input[type=search], textarea { width: 100%; font: inherit; color: var(--text); background: var(--card);
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+input[type=text], input[type=search], select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-weight: 400; }
 textarea { resize: vertical; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 4px; }
 .chips button { white-space: nowrap; border-radius: 22px; }
@@ -47,6 +47,9 @@ ul.check, ol.check { list-style: none; margin: 0; padding: 0; }
 ol.check li { display: flex; gap: 12px; }
 ol.check li::before { content: attr(data-n); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
   color: var(--on-accent); display: grid; place-items: center; font-size: .85rem; font-weight: 700; }
+ol.check li.sub { padding-left: 44px; }
+ol.check li.sub::before { content: "–"; width: auto; height: auto; background: none; color: var(--muted); }
+.hint { border-left: 4px solid var(--accent); padding: 4px 12px; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 form label { display: block; margin: 14px 0; font-weight: 600; }
 form label small { font-weight: 400; color: var(--muted); display: block; }

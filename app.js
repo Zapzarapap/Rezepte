@@ -60,7 +60,7 @@
 
   /* ---------- Übersicht ---------- */
 
-  const categories = () => [...new Set(recipes.map(r => r.category))].sort((a, b) => a.localeCompare(b, 'de'));
+  const categories = () => [...new Set(recipes.map(r => r.category))].sort(RB.compareCategories);
 
   function renderHome() {
     const cats = categories();
@@ -84,10 +84,12 @@
       ? categories().map(c => {
         const rs = hits.filter(r => r.category === c);
         return rs.length ? `<h2>${esc(c)} <span class="muted">${rs.length}</span></h2><ul class="cards">${rs.map(r =>
-          `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings)].filter(Boolean).join(' · '))}</span></a></li>`).join('')}</ul>` : '';
+          `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings), effortLabel(r.effort)].filter(Boolean).join(' · '))}</span></a></li>`).join('')}</ul>` : '';
       }).join('')
       : '<p class="empty muted">Nichts gefunden.</p>';
   }
+
+  const effortLabel = e => e ? `Aufwand ${'●'.repeat(+e)}${'○'.repeat(5 - e)}` : '';
 
   const portionLabel = s => /^\d+$/.test(s) ? `${s} ${s === '1' ? 'Portion' : 'Portionen'}` : s;
 
@@ -103,7 +105,9 @@
       }
       if (!open) { html += `<${tag} class="check">`; open = true; }
       const key = prefix + i;
-      html += `<li tabindex="0" data-key="${key}" data-n="${++n}" class="${done.has(key) ? 'done' : ''}"><span>${esc(prefix === 'z' ? RB.scaleLine(l, factor) : l)}</span></li>`;
+      const sub = prefix === 's' && l.startsWith('- ');
+      const shown = sub ? l.slice(2) : prefix === 'z' ? RB.scaleLine(l, factor) : l;
+      html += `<li tabindex="0" data-key="${key}" data-n="${sub ? '' : ++n}" class="${sub ? 'sub ' : ''}${done.has(key) ? 'done' : ''}"><span>${esc(shown)}</span></li>`;
     });
     return html + (open ? `</${tag}>` : '');
   }
@@ -114,7 +118,8 @@
     const now = base ? s.portions || base : null;
     view.innerHTML = `<header><a class="btn" href="#/">‹ Zurück</a><span class="grow"></span><a class="btn" href="#/bearbeiten/${r.id}">Bearbeiten</a></header>
       <h1>${esc(r.title)}</h1>
-      <div class="muted">${esc([r.category, r.time, !base && r.servings].filter(Boolean).join(' · '))}</div>
+      <div class="muted">${esc([r.category, r.time, !base && r.servings, effortLabel(r.effort)].filter(Boolean).join(' · '))}</div>
+      ${r.hint ? `<p class="hint"><strong>Wichtig:</strong> ${esc(r.hint)}</p>` : ''}
       ${base ? `<div class="row portions"><button data-act="less" aria-label="Weniger Portionen">−</button><strong>${portionLabel(String(now))}</strong><button data-act="more" aria-label="Mehr Portionen">+</button></div>` : ''}
       ${r.ingredients ? `<h2>Zutaten</h2>${listHTML(r.ingredients, 'ul', base ? now / base : 1, s.done, 'z')}` : ''}
       ${r.steps ? `<h2>Zubereitung</h2>${listHTML(r.steps, 'ol', 1, s.done, 's')}` : ''}
@@ -126,7 +131,7 @@
   /* ---------- Editor ---------- */
 
   function renderEditor(r) {
-    const v = r || { title: '', category: filter, servings: '', time: '', ingredients: '', steps: '', notes: '' };
+    const v = r || { title: '', category: filter, servings: '', time: '', effort: '', hint: '', ingredients: '', steps: '', notes: '' };
     const field = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(v[name])}" ${extra}></label>`;
     const area = (name, label, hint, rows) => `<label>${label}<small>${hint}</small><textarea name="${name}" rows="${rows}">${esc(v[name])}</textarea></label>`;
     view.innerHTML = `<header><a class="btn" href="${r ? '#/r/' + r.id : '#/'}">‹ Abbrechen</a><span class="grow"></span><button class="primary" form="edit">Speichern</button></header>
@@ -134,10 +139,12 @@
       <form id="edit" data-id="${r ? r.id : ''}">
         ${field('title', 'Titel', 'required')}
         ${field('category', 'Kategorie', 'list="cats" autocomplete="off"')}
-        <datalist id="cats">${categories().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-        <div class="two">${field('servings', 'Portionen', 'inputmode="numeric"')}${field('time', 'Zeit', 'placeholder="30 min"')}</div>
-        ${area('ingredients', 'Zutaten', 'Eine pro Zeile, Menge vorne. Zwischenüberschrift mit Doppelpunkt, z. B. "Sauce:"', 9)}
-        ${area('steps', 'Zubereitung', 'Ein Schritt pro Zeile', 9)}
+        <datalist id="cats">${[...new Set([...RB.CATEGORIES, ...categories()])].sort(RB.compareCategories).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <div class="two">${field('servings', 'Portionen / Menge', 'placeholder="4"')}${field('time', 'Zeit', 'placeholder="30 Min."')}</div>
+        <label>Aufwand<select name="effort">${['', '1', '2', '3', '4', '5'].map(e => `<option value="${e}" ${e === v.effort ? 'selected' : ''}>${e ? effortLabel(e).slice(8) + '  ' + e + ' von 5' : 'keine Angabe'}</option>`).join('')}</select></label>
+        ${field('hint', 'Wichtiger Hinweis', 'placeholder="Optional"')}
+        ${area('ingredients', 'Zutaten', 'Eine pro Zeile, Menge vorne. Zwischenüberschrift z. B. "### Basics" oder "Sauce:"', 9)}
+        ${area('steps', 'Zubereitung', 'Ein Schritt pro Zeile. Unterschritt mit "- " am Zeilenanfang', 9)}
         ${area('notes', 'Notizen', 'Optional', 3)}
       </form>
       ${r ? `<button class="danger" data-act="delete" data-id="${r.id}">Rezept löschen</button>` : ''}`;
@@ -167,7 +174,7 @@
   }
 
   function exportFile(format, id) {
-    const list = id ? recipes.filter(r => r.id === id) : [...recipes].sort((a, b) => a.category.localeCompare(b.category, 'de') || byTitle(a, b));
+    const list = id ? recipes.filter(r => r.id === id) : [...recipes].sort((a, b) => RB.compareCategories(a.category, b.category) || byTitle(a, b));
     if (!list.length) return toast('Noch keine Rezepte zum Exportieren.');
     if (format === 'pdf') return printList(list);
     const slug = id ? list[0].title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Rezept'
@@ -181,7 +188,8 @@
 
   function printList(list) {
     document.getElementById('print').innerHTML = list.map(r => `<article><h1>${esc(r.title)}</h1>
-      <p class="muted">${esc([r.category, r.time, r.servings && portionLabel(r.servings)].filter(Boolean).join(' · '))}</p>
+      <p class="muted">${esc([r.category, r.time, r.servings && portionLabel(r.servings), effortLabel(r.effort)].filter(Boolean).join(' · '))}</p>
+      ${r.hint ? `<p><strong>Wichtig:</strong> ${esc(r.hint)}</p>` : ''}
       ${r.ingredients ? '<h2>Zutaten</h2>' + listHTML(r.ingredients, 'ul', 1, new Set(), 'z') : ''}
       ${r.steps ? '<h2>Zubereitung</h2>' + listHTML(r.steps, 'ol', 1, new Set(), 's') : ''}
       ${r.notes ? `<h2>Notizen</h2><p class="notes">${esc(r.notes)}</p>` : ''}</article>`).join('');
@@ -189,7 +197,7 @@
   }
 
   const nameKey = r => (r.title + '\u0000' + r.category).toLowerCase();
-  const content = r => JSON.stringify([r.title, r.category, r.servings, r.time, r.ingredients, r.steps, r.notes]);
+  const content = r => JSON.stringify([r.title, r.category, r.servings, r.time, r.effort, r.hint, r.ingredients, r.steps, r.notes]);
 
   async function importFiles(files) {
     const incoming = [], skipped = [], failed = [];
