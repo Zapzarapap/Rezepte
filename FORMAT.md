@@ -15,7 +15,7 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
       "id": "pfannkuchen",
       "title": "Pfannkuchen",
       "category": "Kuchen & Kekse",
-      "tags": "Vegetarisch",
+      "tags": "",
       "servings": "4",
       "time": "30 Min.",
       "effort": "1",
@@ -32,7 +32,7 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
 |---|---|
 | `id` | eindeutig, Titel in Kleinbuchstaben mit Bindestrichen, ohne Umlaute. Bei Änderungen beibehalten |
 | `category` | eine Unterkategorie aus der Liste unten |
-| `tags` | mit Komma getrennt, zum Filtern: Nudeln, Reis, Kartoffeln, Gnocchi, Rind, Schwein, Hähnchen, Wurst, Lachs, Fisch, Vegetarisch. Weitere sind möglich. `Vegetarisch` nur bei herzhaften Rezepten |
+| `tags` | mit Komma getrennt, zum Filtern: Nudeln, Reis, Kartoffeln, Gnocchi, Rind, Schwein, Hähnchen, Wurst, Lachs, Fisch, Suppe, Fleischlos. Weitere sind möglich. `Suppe` bei jeder Suppe. `Fleischlos` bei herzhaften Rezepten ohne Fleischstücke, Brühe aus Fleisch ist dabei erlaubt |
 | `servings` | nur eine Zahl für Portionen (dann umrechenbar), sonst Text wie `2,5 L` |
 | `effort` | `1` bis `5` oder leer |
 | `hint` | Text hinter "Wichtig:" |

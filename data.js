@@ -14,7 +14,7 @@
   ];
   const OTHER = 'Sonstiges';
   const CATEGORIES = GROUPS.flatMap(g => g[1]);
-  const TAGS = ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Lachs', 'Fisch', 'Vegetarisch'];
+  const TAGS = ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Lachs', 'Fisch', 'Suppe', 'Fleischlos'];
 
   const groupOf = c => (GROUPS.find(g => g[1].includes(c)) || [OTHER])[0];
 
