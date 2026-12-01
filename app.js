@@ -1,0 +1,341 @@
+/* Oberfläche und Speicherung (localStorage, nur auf diesem Gerät) */
+(() => {
+  'use strict';
+  const KEY = 'rezeptbuch.v1';
+  const view = document.getElementById('view');
+  const fileInput = document.getElementById('file');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+  const byTitle = (a, b) => a.title.localeCompare(b.title, 'de');
+
+  let recipes = [], meta = {}, broken = false;
+  let filter = '', query = '';
+  const session = {};            // abgehakte Zeilen und Portionen je Rezept
+  let dirty = false, lastHash = '';
+
+  function load() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) { recipes = []; meta = {}; return; }
+    try {
+      const d = JSON.parse(raw);
+      recipes = d.recipes.map(RB.normalize);
+      meta = d.meta || {};
+    } catch (e) {
+      // Defekte Daten nie überschreiben, ohne eine Kopie zu behalten
+      localStorage.setItem(KEY + '.defekt', raw);
+      broken = true; recipes = []; meta = {};
+    }
+  }
+
+  function save(next = recipes, nextMeta = { ...meta, changed: Date.now() }) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ recipes: next, meta: nextMeta }));
+    } catch (e) {
+      toast('Speichern fehlgeschlagen: Browserspeicher voll oder gesperrt.');
+      return false;
+    }
+    recipes = next; meta = nextMeta;
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    return true;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.className = '', 5000);
+  }
+
+  function ask(title, text, buttons) {
+    return new Promise(resolve => {
+      const d = document.createElement('dialog');
+      d.innerHTML = `<h2>${esc(title)}</h2><p class="notes">${esc(text)}</p><form method="dialog" class="row">
+        <button value="">Abbrechen</button>${buttons.map(b => `<button value="${b[0]}" class="${b[2] || ''}">${esc(b[1])}</button>`).join('')}</form>`;
+      document.body.append(d);
+      d.addEventListener('close', () => { d.remove(); resolve(d.returnValue); });
+      d.showModal();
+    });
+  }
+
+  /* ---------- Übersicht ---------- */
+
+  const categories = () => [...new Set(recipes.map(r => r.category))].sort((a, b) => a.localeCompare(b, 'de'));
+
+  function renderHome() {
+    const cats = categories();
+    if (filter && !cats.includes(filter)) filter = '';
+    view.innerHTML = `<header><h1 class="grow">Rezepte</h1><a class="btn" href="#/daten">Import / Export</a></header>` +
+      (broken ? `<p class="danger">Die gespeicherten Daten waren nicht lesbar. Eine Kopie liegt im Browserspeicher unter "${KEY}.defekt". Importiere dein letztes Backup.</p>` : '') +
+      (recipes.length ? `<input type="search" id="q" placeholder="Rezept oder Zutat suchen" aria-label="Suchen" value="${esc(query)}">
+        <div class="chips">${['', ...cats].map(c => `<button data-cat="${esc(c)}" aria-pressed="${c === filter}">${c ? esc(c) : 'Alle'}</button>`).join('')}</div>
+        <div id="list"></div>`
+        : `<div class="empty"><h2>Noch keine Rezepte</h2><p class="muted">Leg ein Rezept an oder importiere deinen Notion-Export.</p>
+           <button class="primary" data-act="import">Datei importieren</button></div>`) +
+      `<a class="btn primary fab" href="#/neu">+ Neues Rezept</a>`;
+    if (recipes.length) renderList();
+  }
+
+  function renderList() {
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = recipes.filter(r => (!filter || r.category === filter) &&
+      terms.every(t => (r.title + ' ' + r.category + ' ' + r.ingredients).toLowerCase().includes(t))).sort(byTitle);
+    document.getElementById('list').innerHTML = hits.length
+      ? categories().map(c => {
+        const rs = hits.filter(r => r.category === c);
+        return rs.length ? `<h2>${esc(c)} <span class="muted">${rs.length}</span></h2><ul class="cards">${rs.map(r =>
+          `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings)].filter(Boolean).join(' · '))}</span></a></li>`).join('')}</ul>` : '';
+      }).join('')
+      : '<p class="empty muted">Nichts gefunden.</p>';
+  }
+
+  const portionLabel = s => /^\d+$/.test(s) ? `${s} ${s === '1' ? 'Portion' : 'Portionen'}` : s;
+
+  /* ---------- Rezeptansicht ---------- */
+
+  function listHTML(text, tag, factor = 1, done = new Set(), prefix = '') {
+    let html = '', open = false, n = 0;
+    lines(text).forEach((l, i) => {
+      const g = RB.groupName(l);
+      if (g !== null) {
+        if (open) html += `</${tag}>`;
+        open = false; n = 0; html += `<h3>${esc(g)}</h3>`; return;
+      }
+      if (!open) { html += `<${tag} class="check">`; open = true; }
+      const key = prefix + i;
+      html += `<li tabindex="0" data-key="${key}" data-n="${++n}" class="${done.has(key) ? 'done' : ''}"><span>${esc(prefix === 'z' ? RB.scaleLine(l, factor) : l)}</span></li>`;
+    });
+    return html + (open ? `</${tag}>` : '');
+  }
+
+  function renderRecipe(r) {
+    const s = session[r.id] || (session[r.id] = { done: new Set(), portions: null });
+    const base = /^\d+$/.test(r.servings) && +r.servings > 0 ? +r.servings : null;
+    const now = base ? s.portions || base : null;
+    view.innerHTML = `<header><a class="btn" href="#/">‹ Zurück</a><span class="grow"></span><a class="btn" href="#/bearbeiten/${r.id}">Bearbeiten</a></header>
+      <h1>${esc(r.title)}</h1>
+      <div class="muted">${esc([r.category, r.time, !base && r.servings].filter(Boolean).join(' · '))}</div>
+      ${base ? `<div class="row portions"><button data-act="less" aria-label="Weniger Portionen">−</button><strong>${portionLabel(String(now))}</strong><button data-act="more" aria-label="Mehr Portionen">+</button></div>` : ''}
+      ${r.ingredients ? `<h2>Zutaten</h2>${listHTML(r.ingredients, 'ul', base ? now / base : 1, s.done, 'z')}` : ''}
+      ${r.steps ? `<h2>Zubereitung</h2>${listHTML(r.steps, 'ol', 1, s.done, 's')}` : ''}
+      ${r.notes ? `<h2>Notizen</h2><p class="notes">${esc(r.notes)}</p>` : ''}
+      <h2>Exportieren</h2>
+      <div class="row"><button data-act="md" data-id="${r.id}">Markdown</button><button data-act="json" data-id="${r.id}">JSON</button><button data-act="pdf" data-id="${r.id}">PDF / Drucken</button></div>`;
+  }
+
+  /* ---------- Editor ---------- */
+
+  function renderEditor(r) {
+    const v = r || { title: '', category: filter, servings: '', time: '', ingredients: '', steps: '', notes: '' };
+    const field = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(v[name])}" ${extra}></label>`;
+    const area = (name, label, hint, rows) => `<label>${label}<small>${hint}</small><textarea name="${name}" rows="${rows}">${esc(v[name])}</textarea></label>`;
+    view.innerHTML = `<header><a class="btn" href="${r ? '#/r/' + r.id : '#/'}">‹ Abbrechen</a><span class="grow"></span><button class="primary" form="edit">Speichern</button></header>
+      <h1>${r ? 'Rezept bearbeiten' : 'Neues Rezept'}</h1>
+      <form id="edit" data-id="${r ? r.id : ''}">
+        ${field('title', 'Titel', 'required')}
+        ${field('category', 'Kategorie', 'list="cats" autocomplete="off"')}
+        <datalist id="cats">${categories().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <div class="two">${field('servings', 'Portionen', 'inputmode="numeric"')}${field('time', 'Zeit', 'placeholder="30 min"')}</div>
+        ${area('ingredients', 'Zutaten', 'Eine pro Zeile, Menge vorne. Zwischenüberschrift mit Doppelpunkt, z. B. "Sauce:"', 9)}
+        ${area('steps', 'Zubereitung', 'Ein Schritt pro Zeile', 9)}
+        ${area('notes', 'Notizen', 'Optional', 3)}
+      </form>
+      ${r ? `<button class="danger" data-act="delete" data-id="${r.id}">Rezept löschen</button>` : ''}`;
+  }
+
+  /* ---------- Import / Export ---------- */
+
+  function renderData() {
+    const date = t => t ? new Date(t).toLocaleDateString('de-DE') : 'noch nie';
+    const stale = recipes.length && (!meta.backup || meta.changed > meta.backup);
+    view.innerHTML = `<header><a class="btn" href="#/">‹ Zurück</a></header><h1>Import / Export</h1>
+      <section class="panel"><h2>Importieren</h2>
+        <p>Backup (.json), Markdown (.md) oder Notion-Export (.zip). Du siehst vor dem Übernehmen, was passiert.</p>
+        <button class="primary" data-act="import">Datei wählen</button></section>
+      <section class="panel"><h2>Gesamte Sammlung (${recipes.length})</h2>
+        <p class="muted">Letztes Backup: ${date(meta.backup)}${stale ? '. Seitdem gibt es nicht gesicherte Änderungen.' : ''}</p>
+        <div class="row"><button class="primary" data-act="json">Backup (JSON)</button><button data-act="md">Markdown</button><button data-act="pdf">PDF / Drucken</button></div></section>
+      <p class="muted">Die Rezepte liegen nur in diesem Browser. Wenn du Websitedaten löschst, sind sie weg. Sichere die Sammlung nach Änderungen als JSON.</p>`;
+  }
+
+  function download(name, content, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
+  function exportFile(format, id) {
+    const list = id ? recipes.filter(r => r.id === id) : [...recipes].sort((a, b) => a.category.localeCompare(b.category, 'de') || byTitle(a, b));
+    if (!list.length) return toast('Noch keine Rezepte zum Exportieren.');
+    if (format === 'pdf') return printList(list);
+    const slug = id ? list[0].title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Rezept'
+      : 'Rezeptsammlung-' + new Date().toLocaleDateString('sv-SE');
+    if (format === 'md') download(slug + '.md', RB.toMarkdown(list), 'text/markdown;charset=utf-8');
+    else {
+      download(slug + '.json', RB.toJSON(list), 'application/json');
+      if (!id) { save(recipes, { ...meta, backup: Date.now() }); renderData(); }
+    }
+  }
+
+  function printList(list) {
+    document.getElementById('print').innerHTML = list.map(r => `<article><h1>${esc(r.title)}</h1>
+      <p class="muted">${esc([r.category, r.time, r.servings && portionLabel(r.servings)].filter(Boolean).join(' · '))}</p>
+      ${r.ingredients ? '<h2>Zutaten</h2>' + listHTML(r.ingredients, 'ul', 1, new Set(), 'z') : ''}
+      ${r.steps ? '<h2>Zubereitung</h2>' + listHTML(r.steps, 'ol', 1, new Set(), 's') : ''}
+      ${r.notes ? `<h2>Notizen</h2><p class="notes">${esc(r.notes)}</p>` : ''}</article>`).join('');
+    window.print();
+  }
+
+  const nameKey = r => (r.title + '\u0000' + r.category).toLowerCase();
+  const content = r => JSON.stringify([r.title, r.category, r.servings, r.time, r.ingredients, r.steps, r.notes]);
+
+  async function importFiles(files) {
+    const incoming = [], skipped = [], failed = [];
+    for (const f of files) {
+      try {
+        const docs = /\.zip$/i.test(f.name) ? await RB.unzip(await f.arrayBuffer()) : [{ name: f.name, text: await f.text() }];
+        for (const d of docs) {
+          const res = RB.parseFile(d.name, d.text);
+          incoming.push(...res.recipes);
+          skipped.push(...res.skipped);
+          if (!res.recipes.length && !res.skipped.length) failed.push(d.name.split('/').pop());
+        }
+      } catch (e) { failed.push(f.name); }
+    }
+    const some = a => a.slice(0, 8).join(', ') + (a.length > 8 ? ` und ${a.length - 8} weitere` : '');
+    const problems = (skipped.length ? `\n\nOhne "Zutaten" oder "Zubereitung", daher übersprungen: ${some(skipped)}` : '') +
+      (failed.length ? `\n\nNicht erkannt: ${some(failed)}` : '');
+    if (!incoming.length) return ask('Keine Rezepte gefunden', 'Jedes Rezept braucht eine Überschrift und darunter "Zutaten" oder "Zubereitung".' + problems, []);
+
+    // Zuordnung: gleiche ID (Backup), sonst gleicher Titel in gleicher Kategorie
+    const next = [...recipes];
+    let added = 0, updated = 0, same = 0, older = 0;
+    for (const r of incoming) {
+      let i = r.id ? next.findIndex(x => x.id === r.id) : -1;
+      if (i < 0) i = next.findIndex(x => nameKey(x) === nameKey(r) && (!r.id || !incoming.some(y => y.id === x.id)));
+      if (i < 0) { next.push({ ...r, id: r.id || RB.newId() }); added++; }
+      else if (content(next[i]) === content(r)) same++;
+      else if (r.id && next[i].updatedAt > r.updatedAt) older++;
+      else { next[i] = { ...r, id: next[i].id }; updated++; }
+    }
+    const summary = `${incoming.length} Rezepte in der Datei.\n\nNeu: ${added}\nAktualisiert: ${updated}\nUnverändert: ${same}` +
+      (older ? `\nBehalten, weil hier neuer: ${older}` : '') + problems;
+    const buttons = [['merge', 'Zusammenführen', 'primary']];
+    if (recipes.length) buttons.unshift(['replace', 'Alles ersetzen', 'danger']);
+    const choice = await ask('Import prüfen', summary, buttons);
+    if (!choice) return;
+    let result = next;
+    if (choice === 'replace') {
+      const sure = await ask('Alles ersetzen?', `Deine ${recipes.length} Rezepte auf diesem Gerät werden gelöscht und durch ${incoming.length} aus der Datei ersetzt. Das lässt sich nicht rückgängig machen.`, [['yes', 'Ersetzen', 'danger']]);
+      if (!sure) return;
+      result = incoming.map(r => ({ ...r, id: r.id || RB.newId() }));
+    }
+    if (save(result)) {
+      broken = false; filter = ''; query = '';
+      toast('Import abgeschlossen.');
+      if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/';
+    }
+  }
+
+  /* ---------- Display wach halten ---------- */
+
+  let lock = null;
+  async function wake() {
+    const wanted = location.hash.startsWith('#/r/') && document.visibilityState === 'visible';
+    try {
+      if (wanted && (!lock || lock.released) && navigator.wakeLock) lock = await navigator.wakeLock.request('screen');
+      else if (!wanted && lock) { await lock.release(); lock = null; }
+    } catch (e) { /* z. B. Energiesparmodus */ }
+  }
+  document.addEventListener('visibilitychange', wake);
+
+  /* ---------- Navigation und Ereignisse ---------- */
+
+  function route() {
+    const [, page, id] = location.hash.split('/');
+    const r = recipes.find(x => x.id === id);
+    if (page === 'r' && r) renderRecipe(r);
+    else if (page === 'bearbeiten' && r) renderEditor(r);
+    else if (page === 'neu') renderEditor();
+    else if (page === 'daten') renderData();
+    else renderHome();
+    lastHash = location.hash;
+    wake();
+  }
+
+  addEventListener('hashchange', async () => {
+    if (location.hash === lastHash) return;
+    if (dirty) {
+      const target = location.hash;
+      history.replaceState(null, '', lastHash || '#/');
+      if (!await ask('Änderungen verwerfen?', 'Das Rezept ist noch nicht gespeichert.', [['yes', 'Verwerfen', 'danger']])) return;
+      dirty = false;
+      history.replaceState(null, '', target || '#/');
+    }
+    route(); scrollTo(0, 0);
+  });
+  addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+  addEventListener('storage', e => { if (e.key === KEY) { load(); if (!dirty) route(); } });
+
+  view.addEventListener('input', e => {
+    if (e.target.id === 'q') { query = e.target.value; renderList(); }
+    else if (e.target.closest('#edit')) dirty = true;
+  });
+
+  view.addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    if (!data.title.trim()) return toast('Bitte einen Titel eingeben.');
+    const r = RB.normalize({ ...data, id: form.dataset.id, updatedAt: Date.now() });
+    const next = recipes.filter(x => x.id !== r.id).concat(r);
+    if (!save(next)) return;
+    dirty = false; delete session[r.id];
+    location.replace('#/r/' + r.id);
+  });
+
+  view.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.check li')) { e.preventDefault(); e.target.click(); }
+  });
+
+  view.addEventListener('click', async e => {
+    const id = location.hash.split('/')[2];
+    const li = e.target.closest('.check li');
+    if (li) {
+      li.classList.toggle('done');
+      session[id].done[li.classList.contains('done') ? 'add' : 'delete'](li.dataset.key);
+      return;
+    }
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.cat !== undefined) {
+      filter = b.dataset.cat;
+      view.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      return renderList();
+    }
+    const act = b.dataset.act;
+    if (act === 'import') fileInput.click();
+    else if (act === 'md' || act === 'json' || act === 'pdf') exportFile(act, b.dataset.id);
+    else if (act === 'less' || act === 'more') {
+      const r = recipes.find(x => x.id === id);
+      session[id].portions = Math.max(1, (session[id].portions || +r.servings) + (act === 'more' ? 1 : -1));
+      renderRecipe(r);
+    } else if (act === 'delete') {
+      const r = recipes.find(x => x.id === b.dataset.id);
+      if (await ask('Rezept löschen?', `"${r.title}" wird endgültig gelöscht.`, [['yes', 'Löschen', 'danger']])
+        && save(recipes.filter(x => x !== r))) { dirty = false; location.replace('#/'); }
+    }
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const files = [...fileInput.files];
+    fileInput.value = '';
+    if (files.length) await importFiles(files);
+  });
+
+  load();
+  route();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
