@@ -16,7 +16,7 @@
   const CATEGORIES = GROUPS.flatMap(g => g[1]);
   // Tags in der Reihenfolge, in der sie zum Filtern angeboten werden. Eigene Tags landen in der letzten Gruppe.
   const TAG_GROUPS = [
-    ['Basis', ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Couscous & Bulgur', 'Wraps']],
+    ['Basis', ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Spätzle & Schupfnudeln', 'Couscous & Bulgur', 'Wraps']],
     ['Protein', ['Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Fisch', 'Lachs', 'Fleischlos']],
     ['Außerdem', ['Suppe']]
   ];

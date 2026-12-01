@@ -32,7 +32,7 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
 |---|---|
 | `id` | eindeutig, Titel in Kleinbuchstaben mit Bindestrichen, ohne Umlaute. Bei Änderungen beibehalten |
 | `category` | eine Unterkategorie aus der Liste unten |
-| `tags` | mit Komma getrennt, zum Filtern: Basis: Nudeln, Reis, Kartoffeln, Gnocchi, Couscous & Bulgur, Wraps. Protein: Rind, Schwein, Hähnchen, Wurst, Fisch, Lachs, Fleischlos. Außerdem: Suppe. Weitere sind möglich. `Suppe` bei jeder Suppe. `Fleischlos` bei herzhaften Rezepten ohne Fleischstücke und ohne Fisch, Brühe aus Fleisch ist dabei erlaubt. `Lachs` bekommt immer auch `Fisch` |
+| `tags` | mit Komma getrennt, zum Filtern: Basis: Nudeln, Reis, Kartoffeln, Gnocchi, Spätzle & Schupfnudeln, Couscous & Bulgur, Wraps. Protein: Rind, Schwein, Hähnchen, Wurst, Fisch, Lachs, Fleischlos. Außerdem: Suppe. Weitere sind möglich. `Suppe` bei jeder Suppe. `Fleischlos` bei herzhaften Rezepten ohne Fleischstücke und ohne Fisch, Brühe aus Fleisch ist dabei erlaubt. `Lachs` bekommt immer auch `Fisch` |
 | `servings` | nur eine Zahl für Portionen (dann umrechenbar), sonst Text wie `2,5 L` |
 | `effort` | `1` bis `5` oder leer |
 | `hint` | Text hinter "Wichtig:" |
