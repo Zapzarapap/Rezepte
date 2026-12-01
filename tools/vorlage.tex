@@ -86,6 +86,10 @@
 \newcommand{\kategorie}[1]{\clearpage\thispagestyle{empty}%
   \vspace*{\fill}\section{#1}\vspace*{\fill}}
 
+% Unterkategorie: Zwischenzeile im Inhaltsverzeichnis
+\newcommand{\unterkategorie}[1]{%
+  \addtocontents{toc}{\protect\vspace{6pt}\protect\noindent\protect\hspace*{1.5em}\protect\textit{#1}\protect\par}}
+
 \begin{document}
 
 % ---------- Titelseite ----------

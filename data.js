@@ -4,13 +4,34 @@
 
   const NO_CAT = 'Ohne Kategorie';
 
-  // Reihenfolge wie im gedruckten Rezeptbuch
-  const CATEGORIES = ['Frühstück', 'Snacks & Fingerfood', 'Suppen & Eintöpfe', 'Salate', 'Pasta', 'Reisgerichte',
-    'Kartoffelgerichte', 'Fleischgerichte', 'Fischgerichte', 'Beilagen', 'Saucen, Dips & Aufstriche', 'Desserts & Süßes', 'Getränke'];
+  // Oberkategorien nach Anlass. Gespeichert wird nur die Unterkategorie.
+  const GROUPS = [
+    ['Hauptgerichte', ['Pasta', 'Reis', 'Kartoffeln & Gnocchi', 'Fleisch & Fisch', 'Suppen & Eintöpfe']],
+    ['Kleines & Snacks', ['Brote & Frühstück', 'Salate', 'Snacks']],
+    ['Beilagen & Soßen', ['Beilagen', 'Soßen & Dips']],
+    ['Backen & Süßes', ['Kuchen & Kekse', 'Teige & Cremes', 'Desserts']],
+    ['Getränke', ['Getränke']]
+  ];
+  const OTHER = 'Sonstiges';
+  const CATEGORIES = GROUPS.flatMap(g => g[1]);
+  const TAGS = ['Nudeln', 'Reis', 'Kartoffeln', 'Gnocchi', 'Rind', 'Schwein', 'Hähnchen', 'Wurst', 'Lachs', 'Fisch', 'Vegetarisch'];
+
+  const groupOf = c => (GROUPS.find(g => g[1].includes(c)) || [OTHER])[0];
 
   function compareCategories(a, b) {
     const pos = c => { const i = CATEGORIES.indexOf(c); return i < 0 ? CATEGORIES.length : i; };
     return pos(a) - pos(b) || a.localeCompare(b, 'de');
+  }
+
+  // "reis, Hähnchen,reis" wird zu ['Reis', 'Hähnchen']
+  function tagList(value) {
+    const seen = new Map();
+    for (const part of String(Array.isArray(value) ? value.join(',') : value || '').split(/[,;\n]/)) {
+      const t = part.trim().replace(/^#/, '');
+      const key = t.toLowerCase();
+      if (t && !seen.has(key)) seen.set(key, TAGS.find(x => x.toLowerCase() === key) || t);
+    }
+    return [...seen.values()];
   }
 
   const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -25,6 +46,7 @@
       time: s(r.time),
       effort: /^[1-5]$/.test(s(r.effort)) ? s(r.effort) : '',
       hint: s(r.hint),
+      tags: tagList(r.tags).join(', '),
       ingredients: s(r.ingredients),
       steps: s(r.steps),
       notes: s(r.notes),
@@ -39,7 +61,7 @@
     ['steps', /^(zubereitung|anleitung|arbeitsschritte|schritte|so geht'?s|instructions)\b/i],
     ['notes', /^(notizen|notiz|tipps?|hinweise?|anmerkung(en)?|notes)\b/i]
   ];
-  const META = /^(aufwand|wichtig|kategorie|category|portionen|portion|personen|servings|zeit|dauer|gesamtzeit|zubereitungszeit|time)\s*:\s*(.*)$/i;
+  const META = /^(tags?|aufwand|wichtig|kategorie|category|portionen|portion|personen|servings|zeit|dauer|gesamtzeit|zubereitungszeit|time)\s*:\s*(.*)$/i;
   const GENERIC = /(rezept|kochbuch|sammlung|export|^untitled)/i;
 
   const plain = t => t
@@ -61,7 +83,8 @@
     const k = key.toLowerCase();
     const v = plain(value);
     if (!v) return;
-    if (k === 'aufwand') target.effort = (v.match(/[1-5]/) || [''])[0];
+    if (k.startsWith('tag')) target.tags = v;
+    else if (k === 'aufwand') target.effort = (v.match(/[1-5]/) || [''])[0];
     else if (k === 'wichtig') target.hint = v;
     else if (k.startsWith('kat') || k === 'category') target.category = CATEGORIES.includes(v) ? v : v.split(',')[0].trim();
     else if (/^(portion|person|serv)/.test(k)) target.servings = v;
@@ -101,7 +124,7 @@
             title: top.text,
             category: pending.category || (parent && parent.text) || fallback.category || '',
             servings: pending.servings || '', time: pending.time || '',
-            effort: pending.effort || '', hint: pending.hint || '',
+            effort: pending.effort || '', hint: pending.hint || '', tags: pending.tags || '',
             ingredients: [], steps: [], notes: intro.slice()
           };
           recipes.push(cur);
@@ -110,7 +133,7 @@
           cur = {
             title: fallback.title || 'Unbenannt', category: pending.category || fallback.category || '',
             servings: pending.servings || '', time: pending.time || '',
-            effort: pending.effort || '', hint: pending.hint || '',
+            effort: pending.effort || '', hint: pending.hint || '', tags: pending.tags || '',
             ingredients: [], steps: [], notes: intro.slice()
           };
           recipes.push(cur);
@@ -234,6 +257,7 @@
       const out = ['# ' + r.title, '', 'Kategorie: ' + r.category];
       if (r.servings) out.push('Portionen: ' + r.servings);
       if (r.time) out.push('Zeit: ' + r.time);
+      if (r.tags) out.push('Tags: ' + r.tags);
       if (r.effort) out.push('Aufwand: ' + r.effort);
       if (r.hint) out.push('Wichtig: ' + r.hint.replace(/\n/g, ' '));
       const block = (heading, body, bullet) => {
@@ -289,7 +313,7 @@
     });
   }
 
-  const api = { NO_CAT, CATEGORIES, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
+  const api = { NO_CAT, OTHER, GROUPS, CATEGORIES, TAGS, groupOf, tagList, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
   if (typeof module !== 'undefined') module.exports = api;
   else root.RB = api;
 })(this);

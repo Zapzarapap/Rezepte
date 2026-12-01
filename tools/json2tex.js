@@ -64,8 +64,10 @@ function recipe(r) {
 
 function build(list, author = '') {
   const cats = [...new Set(list.map(r => r.category))].sort(RB.compareCategories);
-  const body = cats.map(c => `\\kategorie{${tex(c)}}\n` +
-    list.filter(r => r.category === c).map(recipe).join('\n\n')).join('\n\n\n');
+  const groups = [...new Set(cats.map(RB.groupOf))];
+  const body = groups.map(g => `\\kategorie{${tex(g)}}\n` + cats.filter(c => RB.groupOf(c) === g).map(c =>
+    (c === g ? '' : `\\unterkategorie{${tex(c)}}\n`) +
+    list.filter(r => r.category === c).map(recipe).join('\n\n')).join('\n\n')).join('\n\n\n');
   const template = fs.readFileSync(path.join(__dirname, 'vorlage.tex'), 'utf8');
   return template.replace('%%AUTOR%%', () => tex(author) || '~').replace('%%REZEPTE%%', () => body);
 }

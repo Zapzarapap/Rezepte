@@ -9,7 +9,8 @@
   const byTitle = (a, b) => a.title.localeCompare(b.title, 'de');
 
   let recipes = [], meta = {}, broken = false;
-  let filter = '', query = '';
+  let group = '', query = '';
+  const picked = new Set();      // gewählte Tags
   const session = {};            // abgehakte Zeilen und Portionen je Rezept
   let dirty = false, lastHash = '';
 
@@ -62,15 +63,16 @@
 
   const categories = () => [...new Set(recipes.map(r => r.category))].sort(RB.compareCategories);
 
+  const groups = () => [...RB.GROUPS.map(g => g[0]), RB.OTHER].filter(g => recipes.some(r => RB.groupOf(r.category) === g));
+  const chip = (attr, value, label, on) => `<button data-${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+
   function renderHome() {
-    const cats = categories();
-    if (filter && !cats.includes(filter)) filter = '';
+    if (group && !groups().includes(group)) group = '';
     view.innerHTML = `<header><h1 class="grow">Rezepte</h1><a class="btn" href="#/daten">Import / Export</a></header>` +
       (broken ? `<p class="danger">Die gespeicherten Daten waren nicht lesbar. Eine Kopie liegt im Browserspeicher unter "${KEY}.defekt". Importiere dein letztes Backup.</p>` : '') +
-      (recipes.length ? `<input type="search" id="q" placeholder="Rezept oder Zutat suchen" aria-label="Suchen" value="${esc(query)}">
-        <div class="chips">${['', ...cats].map(c => `<button data-cat="${esc(c)}" aria-pressed="${c === filter}">${c ? esc(c) : 'Alle'}</button>`).join('')}</div>
-        <div id="list"></div>`
-        : `<div class="empty"><h2>Noch keine Rezepte</h2><p class="muted">Leg ein Rezept an oder importiere deinen Notion-Export.</p>
+      (recipes.length ? `<input type="search" id="q" placeholder="Rezept, Zutat oder Tag suchen" aria-label="Suchen" value="${esc(query)}">
+        <div class="chips" id="groups"></div><div class="chips tags" id="tags" aria-label="Nach Tags filtern"></div><div id="list"></div>`
+        : `<div class="empty"><h2>Noch keine Rezepte</h2><p class="muted">Leg ein Rezept an oder importiere eine Datei.</p>
            <button class="primary" data-act="import">Datei importieren</button></div>`) +
       `<a class="btn primary fab" href="#/neu">+ Neues Rezept</a>`;
     if (recipes.length) renderList();
@@ -78,13 +80,36 @@
 
   function renderList() {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = recipes.filter(r => (!filter || r.category === filter) &&
-      terms.every(t => (r.title + ' ' + r.category + ' ' + r.ingredients).toLowerCase().includes(t))).sort(byTitle);
+    const inGroup = recipes.filter(r => !group || RB.groupOf(r.category) === group);
+    // Tags ohne Treffer in dieser Oberkategorie abwählen
+    const present = new Set(inGroup.flatMap(r => RB.tagList(r.tags)));
+    picked.forEach(t => present.has(t) || picked.delete(t));
+    const hasAll = r => { const t = RB.tagList(r.tags); return [...picked].every(x => t.includes(x)); };
+    const hits = inGroup.filter(r => hasAll(r) &&
+      terms.every(t => (r.title + ' ' + r.category + ' ' + r.tags + ' ' + r.ingredients).toLowerCase().includes(t))).sort(byTitle);
+    // Nur Tags anbieten, mit denen noch etwas übrig bleibt
+    const offered = RB.tagList([...picked, ...hits.flatMap(r => RB.tagList(r.tags))]);
+    const rank = t => { const i = RB.TAGS.indexOf(t); return i < 0 ? RB.TAGS.length : i; };
+    offered.sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, 'de'));
+
+    const keepFocus = document.activeElement && document.activeElement.closest('.chips') ? { ...document.activeElement.dataset } : null;
+    document.getElementById('groups').innerHTML = ['', ...groups()].map(g => chip('group', g, g || 'Alle', g === group)).join('');
+    document.getElementById('tags').innerHTML = offered.map(t => chip('tag', t, t, picked.has(t))).join('');
+    if (keepFocus) {
+      const again = [...view.querySelectorAll('.chips button')].find(b => b.dataset.group === keepFocus.group && b.dataset.tag === keepFocus.tag);
+      if (again) again.focus({ preventScroll: true });
+    }
+
+    const card = r => `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings), effortLabel(r.effort)].filter(Boolean).join(' · '))}</span>${r.tags ? `<span class="muted tagline">${esc(RB.tagList(r.tags).join(' · '))}</span>` : ''}</a></li>`;
     document.getElementById('list').innerHTML = hits.length
-      ? categories().map(c => {
-        const rs = hits.filter(r => r.category === c);
-        return rs.length ? `<h2>${esc(c)} <span class="muted">${rs.length}</span></h2><ul class="cards">${rs.map(r =>
-          `<li><a href="#/r/${r.id}"><strong>${esc(r.title)}</strong><span class="muted">${esc([r.time, r.servings && portionLabel(r.servings), effortLabel(r.effort)].filter(Boolean).join(' · '))}</span></a></li>`).join('')}</ul>` : '';
+      ? groups().map(g => {
+        const inside = hits.filter(r => RB.groupOf(r.category) === g);
+        if (!inside.length) return '';
+        const subs = categories().filter(c => inside.some(r => r.category === c));
+        return (group ? '' : `<h2 class="group">${esc(g)}</h2>`) + subs.map(c => {
+          const rs = inside.filter(r => r.category === c);
+          return `${c === g ? '' : `<h3>${esc(c)} <span class="muted">${rs.length}</span></h3>`}<ul class="cards">${rs.map(card).join('')}</ul>`;
+        }).join('');
       }).join('')
       : '<p class="empty muted">Nichts gefunden.</p>';
   }
@@ -119,6 +144,7 @@
     view.innerHTML = `<header><a class="btn" href="#/">‹ Zurück</a><span class="grow"></span><a class="btn" href="#/bearbeiten/${r.id}">Bearbeiten</a></header>
       <h1>${esc(r.title)}</h1>
       <div class="muted">${esc([r.category, r.time, !base && r.servings, effortLabel(r.effort)].filter(Boolean).join(' · '))}</div>
+      ${r.tags ? `<div class="row labels">${RB.tagList(r.tags).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       ${r.hint ? `<p class="hint"><strong>Wichtig:</strong> ${esc(r.hint)}</p>` : ''}
       ${base ? `<div class="row portions"><button data-act="less" aria-label="Weniger Portionen">−</button><strong>${portionLabel(String(now))}</strong><button data-act="more" aria-label="Mehr Portionen">+</button></div>` : ''}
       ${r.ingredients ? `<h2>Zutaten</h2>${listHTML(r.ingredients, 'ul', base ? now / base : 1, s.done, 'z')}` : ''}
@@ -130,16 +156,29 @@
 
   /* ---------- Editor ---------- */
 
+  function categoryOptions(selected) {
+    const custom = categories().filter(c => RB.groupOf(c) === RB.OTHER);
+    return [...RB.GROUPS, ...(custom.length ? [[RB.OTHER, custom]] : [])].map(([g, subs]) =>
+      `<optgroup label="${esc(g)}">${subs.map(c => `<option ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('')}</optgroup>`).join('');
+  }
+
+  // Vorschlags-Buttons passend zum Textfeld markieren
+  function markTags(form) {
+    const on = RB.tagList(form.elements.tags.value);
+    form.querySelectorAll('[data-add]').forEach(b => b.setAttribute('aria-pressed', on.includes(b.dataset.add)));
+  }
+
   function renderEditor(r) {
-    const v = r || { title: '', category: filter, servings: '', time: '', effort: '', hint: '', ingredients: '', steps: '', notes: '' };
+    const v = r || { title: '', category: '', servings: '', time: '', effort: '', hint: '', tags: '', ingredients: '', steps: '', notes: '' };
     const field = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(v[name])}" ${extra}></label>`;
     const area = (name, label, hint, rows) => `<label>${label}<small>${hint}</small><textarea name="${name}" rows="${rows}">${esc(v[name])}</textarea></label>`;
     view.innerHTML = `<header><a class="btn" href="${r ? '#/r/' + r.id : '#/'}">‹ Abbrechen</a><span class="grow"></span><button class="primary" form="edit">Speichern</button></header>
       <h1>${r ? 'Rezept bearbeiten' : 'Neues Rezept'}</h1>
       <form id="edit" data-id="${r ? r.id : ''}">
         ${field('title', 'Titel', 'required')}
-        ${field('category', 'Kategorie', 'list="cats" autocomplete="off"')}
-        <datalist id="cats">${[...new Set([...RB.CATEGORIES, ...categories()])].sort(RB.compareCategories).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <label>Kategorie<select name="category" required><option value="">Bitte wählen</option>${categoryOptions(v.category)}</select></label>
+        ${field('tags', 'Tags', 'placeholder="z. B. Reis, Hähnchen" autocomplete="off"')}
+        <div class="row suggest">${RB.tagList([...RB.TAGS, ...recipes.flatMap(x => RB.tagList(x.tags))]).map(t => chip('add', t, t, RB.tagList(v.tags).includes(t)).replace('<button', '<button type="button"')).join('')}</div>
         <div class="two">${field('servings', 'Portionen / Menge', 'placeholder="4"')}${field('time', 'Zeit', 'placeholder="30 Min."')}</div>
         <label>Aufwand<select name="effort">${['', '1', '2', '3', '4', '5'].map(e => `<option value="${e}" ${e === v.effort ? 'selected' : ''}>${e ? effortLabel(e).slice(8) + '  ' + e + ' von 5' : 'keine Angabe'}</option>`).join('')}</select></label>
         ${field('hint', 'Wichtiger Hinweis', 'placeholder="Optional"')}
@@ -197,7 +236,7 @@
   }
 
   const nameKey = r => (r.title + '\u0000' + r.category).toLowerCase();
-  const content = r => JSON.stringify([r.title, r.category, r.servings, r.time, r.effort, r.hint, r.ingredients, r.steps, r.notes]);
+  const content = r => JSON.stringify([r.title, r.category, r.servings, r.time, r.effort, r.hint, r.tags, r.ingredients, r.steps, r.notes]);
 
   async function importFiles(files) {
     const incoming = [], skipped = [], failed = [];
@@ -241,7 +280,7 @@
       result = incoming.map(r => ({ ...r, id: r.id || RB.newId() }));
     }
     if (save(result)) {
-      broken = false; filter = ''; query = '';
+      broken = false; group = ''; query = ''; picked.clear();
       toast('Import abgeschlossen.');
       if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/';
     }
@@ -289,7 +328,7 @@
 
   view.addEventListener('input', e => {
     if (e.target.id === 'q') { query = e.target.value; renderList(); }
-    else if (e.target.closest('#edit')) dirty = true;
+    else if (e.target.closest('#edit')) { dirty = true; if (e.target.name === 'tags') markTags(e.target.form); }
   });
 
   view.addEventListener('submit', e => {
@@ -297,6 +336,7 @@
     const form = e.target;
     const data = Object.fromEntries(new FormData(form));
     if (!data.title.trim()) return toast('Bitte einen Titel eingeben.');
+    if (!data.category) return toast('Bitte eine Kategorie wählen.');
     const r = RB.normalize({ ...data, id: form.dataset.id, updatedAt: Date.now() });
     const next = recipes.filter(x => x.id !== r.id).concat(r);
     if (!save(next)) return;
@@ -318,10 +358,18 @@
     }
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.cat !== undefined) {
-      filter = b.dataset.cat;
-      view.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (b.dataset.group !== undefined) { group = b.dataset.group; return renderList(); }
+    if (b.dataset.tag !== undefined) {
+      picked[picked.has(b.dataset.tag) ? 'delete' : 'add'](b.dataset.tag);
       return renderList();
+    }
+    if (b.dataset.add !== undefined) {
+      const form = document.getElementById('edit');
+      const tags = RB.tagList(form.elements.tags.value);
+      const t = b.dataset.add;
+      form.elements.tags.value = (tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t]).join(', ');
+      dirty = true;
+      return markTags(form);
     }
     const act = b.dataset.act;
     if (act === 'import') fileInput.click();

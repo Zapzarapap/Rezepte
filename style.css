@@ -28,9 +28,14 @@ header h1 { margin: 0; }
 input[type=text], input[type=search], select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--card);
   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-weight: 400; }
 textarea { resize: vertical; }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 4px; }
-.chips button { white-space: nowrap; border-radius: 22px; }
-.chips button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
+.chips button, .suggest button { border-radius: 22px; }
+.tags button, .suggest button { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+.chips button[aria-pressed=true], .suggest button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+h2.group { border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
+.tagline { display: block; }
+.labels { margin-top: 10px; }
+.labels span { border: 1px solid var(--line); border-radius: 22px; padding: 2px 12px; font-size: .85rem; }
 ul.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .cards a { display: block; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .cards strong { display: block; overflow-wrap: anywhere; }

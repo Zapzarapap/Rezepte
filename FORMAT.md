@@ -14,7 +14,8 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
     {
       "id": "pfannkuchen",
       "title": "Pfannkuchen",
-      "category": "Desserts & Süßes",
+      "category": "Kuchen & Kekse",
+      "tags": "Vegetarisch",
       "servings": "4",
       "time": "30 Min.",
       "effort": "1",
@@ -30,13 +31,26 @@ Eine `.json`-Datei in der App importieren und "Zusammenführen" wählen:
 | Feld | Inhalt |
 |---|---|
 | `id` | eindeutig, Titel in Kleinbuchstaben mit Bindestrichen, ohne Umlaute. Bei Änderungen beibehalten |
-| `category` | Frühstück, Snacks & Fingerfood, Suppen & Eintöpfe, Salate, Pasta, Reisgerichte, Kartoffelgerichte, Fleischgerichte, Fischgerichte, Beilagen, Saucen, Dips & Aufstriche, Desserts & Süßes, Getränke |
+| `category` | eine Unterkategorie aus der Liste unten |
+| `tags` | mit Komma getrennt, zum Filtern: Nudeln, Reis, Kartoffeln, Gnocchi, Rind, Schwein, Hähnchen, Wurst, Lachs, Fisch, Vegetarisch. Weitere sind möglich. `Vegetarisch` nur bei herzhaften Rezepten |
 | `servings` | nur eine Zahl für Portionen (dann umrechenbar), sonst Text wie `2,5 L` |
 | `effort` | `1` bis `5` oder leer |
 | `hint` | Text hinter "Wichtig:" |
 | `ingredients` | eine Zutat pro Zeile, Menge vorne. `### Name` ist eine Zwischenüberschrift |
 | `steps` | ein Schritt pro Zeile ohne Nummer. `- ` am Anfang ist ein Unterschritt |
 | `updatedAt` | optional, Zeit in Millisekunden. Beim Import gewinnt der neuere Stand |
+
+## Kategorien
+
+Die Oberkategorie ergibt sich aus der Unterkategorie (`GROUPS` in `data.js`).
+
+| Oberkategorie | Unterkategorien |
+|---|---|
+| Hauptgerichte | Pasta, Reis, Kartoffeln & Gnocchi, Fleisch & Fisch, Suppen & Eintöpfe |
+| Kleines & Snacks | Brote & Frühstück, Salate, Snacks |
+| Beilagen & Soßen | Beilagen, Soßen & Dips |
+| Backen & Süßes | Kuchen & Kekse, Teige & Cremes, Desserts |
+| Getränke | Getränke |
 
 ## TeX zum Drucken
 
