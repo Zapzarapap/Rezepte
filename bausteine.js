@@ -25,7 +25,7 @@
       { topf: m(18, 'Salzwasser aufkochen und die Nudeln nach Packung bissfest kochen (früh probieren, sie kippen schnell ins Weiche). Eine Tasse Kochwasser aufheben') }, 'med'),
     base('asia', 'Asianudeln', 'Pasta', 'Nudeln', 'pfanne wok salat', ['180 g Asianudeln'],
       { topf: m(14, 'Asianudeln nach Packung garen, abgießen, kalt abspülen und mit etwas Öl mischen') }, 'asia'),
-    base('gnocchi', 'Gnocchi', 'Kartoffeln & Gnocchi', 'Gnocchi', 'teller pfanne ofen salat', ['500 g Gnocchi (Kühlregal)'], {
+    base('gnocchi', 'Gnocchi', 'Kartoffeln & Gnocchi', 'Gnocchi', 'teller pfanne ofen', ['500 g Gnocchi (Kühlregal)'], {
       airfryer: m(14, 'Gnocchi mit etwas Öl mischen und bei 200 °C ca. 12 Minuten goldbraun backen, einmal schütteln'),
       pfanne: m(9, 'Gnocchi ungekocht in Öl und etwas Butter goldbraun braten, anfangs 3 Minuten nicht bewegen'),
       ofen: m(25, 'Gnocchi mit Öl und Salz mischen, aufs Blech geben und ca. 25 Minuten backen') }, 'mild med'),
@@ -218,6 +218,74 @@
     pickles: 'Pickle-Zwiebeln', gurkenpickles: 'Gurken\u00ADpickles'
   };
   [...BASES, ...PROTEINS, ...VEG, ...SAUCES, ...TOPPINGS].forEach(x => { if (SHORT[x.id]) x.short = SHORT[x.id]; });
+
+  /* ---------- Was passt zusammen ----------
+     Nur was hier steht, wird angeboten und gewürfelt.
+     Je Soße: [Basen warm, Proteine, Basen als Salat] */
+  const PAIRS = {
+    guacamole: ['reis pommes ofenkartoffeln suesskartoffel wraps fladen', 'brust keule rind gemischt steak lachs hirtenkaese', 'reis ofenkartoffeln suesskartoffel'],
+    cocktail: ['pommes ofenkartoffeln suesskartoffel wraps fladen', 'brust keule rind gemischt steak baellchen lachs', ''],
+    knoblauch: ['reis salzkartoffeln pommes ofenkartoffeln suesskartoffel couscous bulgur wraps fladen', 'brust keule rind gemischt baellchen steak lachs hirtenkaese',
+      'nudeln dinkel reis salzkartoffeln ofenkartoffeln suesskartoffel couscous bulgur'],
+    zitrone: ['reis salzkartoffeln ofenkartoffeln suesskartoffel couscous bulgur wraps fladen', 'brust keule baellchen lachs hirtenkaese',
+      'nudeln dinkel reis salzkartoffeln ofenkartoffeln suesskartoffel couscous bulgur'],
+    tomate: ['nudeln dinkel gnocchi spaetzle reis couscous bulgur stampf', 'brust keule rind gemischt baellchen lachs hirtenkaese', ''],
+    tomatesahne: ['nudeln dinkel gnocchi spaetzle reis', 'brust keule rind gemischt baellchen lachs hirtenkaese', ''],
+    tomategemuese: ['nudeln dinkel gnocchi reis couscous bulgur stampf', 'brust keule rind gemischt baellchen lachs hirtenkaese', ''],
+    zitroneparmesan: ['nudeln dinkel gnocchi', 'brust keule lachs', ''],
+    frischkaese: ['nudeln dinkel gnocchi spaetzle reis salzkartoffeln stampf', 'brust keule baellchen lachs', ''],
+    paprikarahm: ['nudeln dinkel spaetzle gnocchi reis salzkartoffeln stampf pommes', 'brust keule rind gemischt baellchen steak', ''],
+    curry: ['reis asia fladen', 'brust keule baellchen lachs', ''],
+    kokostomate: ['reis asia couscous bulgur fladen', 'brust keule baellchen lachs', ''],
+    sojahonig: ['reis asia wraps', 'brust keule rind gemischt baellchen steak lachs', 'asia'],
+    teriyaki: ['reis asia wraps', 'brust keule rind gemischt steak lachs', 'asia'],
+    fivespice: ['reis asia', 'brust keule rind gemischt steak', 'asia'],
+    cremebrokkoli: ['nudeln dinkel gnocchi reis', 'brust keule lachs', ''],
+    cremekuerbis: ['nudeln dinkel gnocchi reis', 'brust keule hirtenkaese', ''],
+    cremeblumenkohl: ['nudeln dinkel gnocchi spaetzle', 'brust keule lachs', '']
+  };
+  SAUCES.forEach(s => { const [on, meat, salad] = PAIRS[s.id].map(x => x.split(' ').filter(Boolean)); Object.assign(s, { on, with: meat, salad }); });
+
+  // Tomatensoße zu Stampf nur mit Hack
+  SAUCES.forEach(s => { s.only = s.family === 'Tomate' ? { stampf: ['rind', 'gemischt', 'baellchen'] } : {}; });
+
+  // Proteine, die zu einer Basis nicht passen
+  const NOT_WITH = { lachs: ['spaetzle'], hirtenkaese: ['asia', 'spaetzle', 'stampf', 'pommes'], rind: ['pommes'], gemischt: ['pommes'] };
+  // Hack gehört nicht in Nudel- oder Kartoffelsalat
+  const NOT_IN_SALAD = { rind: ['nudeln', 'dinkel', 'salzkartoffeln'], gemischt: ['nudeln', 'dinkel', 'salzkartoffeln'] };
+  PROTEINS.forEach(p => { p.not = NOT_WITH[p.id] || []; p.notSalad = NOT_IN_SALAD[p.id] || []; });
+
+  // Toppings: c = { base, protein, form, sauce, family }, family ist die Soßenfamilie ('' ohne Soße)
+  const one = (value, list) => list.split(' ').includes(value);
+  const PASTA = 'nudeln dinkel gnocchi';
+  const HANDHELD = 'wraps fladen pommes ofenkartoffeln suesskartoffel';
+  const TOP_FITS = {
+    broesel: c => one(c.base, PASTA + ' spaetzle salzkartoffeln stampf') && c.form !== 'salat' && (!c.family || one(c.family, 'Sahne Gemüsecreme Tomate')),
+    sesam: c => one(c.family, 'Asia Kokos') || (!c.family && one(c.base, 'reis asia')),
+    nuesse: c => c.form === 'salat' || one(c.family, 'Gemüsecreme Kokos Asia') || c.sauce === 'zitroneparmesan',
+    roestzwiebeln: c => c.protein !== 'lachs' && c.protein !== 'hirtenkaese' && c.form !== 'salat' && one(c.base, 'spaetzle salzkartoffeln stampf pommes wraps fladen') &&
+      (!c.family || c.family === 'Sahne' || c.sauce === 'cocktail'),
+    croutons: c => c.form === 'salat' && one(c.base, 'salzkartoffeln ofenkartoffeln suesskartoffel'),
+    eisberg: c => one(c.base, HANDHELD + ' reis') && (!c.family || c.family === 'Joghurt' || c.form === 'wrap'),
+    gurke: c => c.form === 'wrap' || c.form === 'salat' || one(c.family, 'Joghurt Asia'),
+    lauch: c => one(c.family, 'Asia Kokos') || (one(c.base, 'salzkartoffeln stampf ofenkartoffeln wraps fladen') && c.family !== 'Tomate'),
+    kraeuter: () => true,
+    zitronig: c => c.protein === 'lachs' || one(c.family, 'Joghurt Kokos Gemüsecreme') || c.sauce === 'zitroneparmesan',
+    pickles: c => one(c.base, HANDHELD + ' salzkartoffeln reis couscous bulgur') && (!c.family || one(c.family, 'Joghurt Asia')),
+    gurkenpickles: c => one(c.base, HANDHELD + ' salzkartoffeln reis asia') && (!c.family || one(c.family, 'Joghurt Asia')),
+    feta: c => c.protein !== 'hirtenkaese' && c.protein !== 'lachs' && !one(c.base, 'asia spaetzle stampf') && (!c.family || one(c.family, 'Joghurt Tomate')),
+    parmesan: c => one(c.base, PASTA) && c.protein !== 'lachs' && c.sauce !== 'zitroneparmesan' && (!c.family || one(c.family, 'Sahne Tomate Gemüsecreme'))
+  };
+  TOPPINGS.forEach(t => { t.fits = TOP_FITS[t.id]; });
+
+  // Wortform nach "mit"
+  const DATIVE = { gemischt: 'gemischtem Hack', bohnen: 'grünen Bohnen' };
+  [...PROTEINS, ...VEG].forEach(x => { x.dative = DATIVE[x.id]; });
+
+  // Als Salat heißt das Gericht auch so
+  const SALADS = { nudeln: 'Nudelsalat', dinkel: 'Dinkelnudelsalat', asia: 'Asianudelsalat', reis: 'Reissalat', salzkartoffeln: 'Kartoffelsalat',
+    ofenkartoffeln: 'Ofenkartoffelsalat', suesskartoffel: 'Süßkartoffelsalat', couscous: 'Couscoussalat', bulgur: 'Bulgursalat' };
+  BASES.forEach(x => { x.saladName = SALADS[x.id]; });
 
   const api = { WORLDS, FORMS, BASES, PROTEINS, VEG, SAUCES, TOPPINGS };
   if (typeof module !== 'undefined') module.exports = api;

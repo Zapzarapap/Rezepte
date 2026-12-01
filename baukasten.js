@@ -8,9 +8,28 @@
   /* Auswahl: { base, protein, form, veg: [], sauce, toppings: [] }
      protein/sauce: undefined = offen, '' = bewusst ohne */
 
+  const proteinFits = (p, base) => !base || (p.forms.some(f => base.forms.includes(f)) && !p.not.includes(base.id));
+
+  // Passt die Soße zu Basis, Form und Protein? Noch Offenes schränkt nicht ein.
+  function sauceAllowed(s, sel) {
+    const { base, form, protein } = sel;
+    if (protein && !s.with.includes(protein)) return false;
+    const meat = find(B.PROTEINS, protein);
+    if (form === 'salat') return !base || (s.salad.includes(base) && !(meat && meat.notSalad.includes(base)));
+    if (base && !s.on.includes(base)) return false;
+    if (protein !== undefined && s.only[base] && !s.only[base].includes(protein)) return false;
+    if (form === 'wok') return s.family === 'Asia' || s.family === 'Kokos';
+    if (form === 'wrap') return s.family === 'Joghurt' || s.family === 'Asia';
+    if (form === 'pfanne') return !s.cold;     // Kaltes wird nicht in der Pfanne geschwenkt
+    return true;
+  }
+
+  // Nur Formen, für die es auch eine passende Soße gibt
   function allowedForms(sel) {
     const b = find(B.BASES, sel.base), p = find(B.PROTEINS, sel.protein);
-    return Object.keys(B.FORMS).filter(f => (!b || b.forms.includes(f)) && (!p || p.forms.includes(f)));
+    if (p && !proteinFits(p, b)) return [];
+    return Object.keys(B.FORMS).filter(f => (!b || b.forms.includes(f)) && (!p || p.forms.includes(f)) &&
+      B.SAUCES.some(s => sauceAllowed(s, { ...sel, form: f })));
   }
 
   function vegAllowed(v, form) {
@@ -19,38 +38,35 @@
     return true;
   }
 
-  function sauceAllowed(s, form) {
-    if (form === 'salat') return s.family === 'Joghurt' || s.family === 'Asia';
-    if (form === 'wrap') return s.family === 'Joghurt' || s.family === 'Asia';
-    if (form === 'wok') return s.family === 'Asia' || s.family === 'Kokos';
-    return true;
+  function toppingAllowed(t, sel) {
+    const s = find(B.SAUCES, sel.sauce);
+    return !sel.base || t.fits({ base: sel.base, protein: sel.protein, form: sel.form, sauce: sel.sauce, family: s ? s.family : '' });
   }
 
-  const toppingAllowed = (t, sel) => !(t.id === 'feta' && sel.protein === 'hirtenkaese');
-
-  /* Entfernt alles, was zur aktuellen Basis/Form nicht mehr passt */
+  /* Entfernt alles, was zur aktuellen Auswahl nicht mehr passt */
   function clean(sel) {
     const s = { ...sel, veg: [...(sel.veg || [])], toppings: [...(sel.toppings || [])] };
     const b = find(B.BASES, s.base), p = find(B.PROTEINS, s.protein);
-    if (p && b && !p.forms.some(f => b.forms.includes(f))) s.protein = undefined;
+    if (p && !proteinFits(p, b)) s.protein = undefined;
     if (s.form && !allowedForms(s).includes(s.form)) s.form = undefined;
-    if (s.form) {
-      s.veg = s.veg.filter(id => vegAllowed(find(B.VEG, id), s.form));
-      if (s.sauce && !sauceAllowed(find(B.SAUCES, s.sauce), s.form)) s.sauce = undefined;
-    }
+    if (s.form) s.veg = s.veg.filter(id => vegAllowed(find(B.VEG, id), s.form));
+    if (s.sauce && !sauceAllowed(find(B.SAUCES, s.sauce), s)) s.sauce = undefined;
     s.toppings = s.toppings.filter(id => toppingAllowed(find(B.TOPPINGS, id), s));
     return s;
   }
 
   /* ---------- Würfeln ---------- */
 
-  // Paarungen, die der Würfel nicht vorschlägt. Selbst wählen darf man sie trotzdem.
-  const ODD = {
-    Asia: ['salzkartoffeln', 'stampf', 'pommes', 'ofenkartoffeln', 'gnocchi', 'spaetzle'],
-    Joghurt: ['nudeln', 'dinkel', 'asia', 'gnocchi', 'spaetzle', 'stampf'],
-    Kokos: ['spaetzle', 'stampf']
+  // Beim Würfeln bleibt auch das Gemüse in der Richtung der Soße
+  const VEG_FOR = {
+    Joghurt: ['brokkoli', 'moehren', 'mais', 'spitzkohl', 'zuckerschoten', 'kohlrabi', 'kuerbis'],
+    Tomate: ['brokkoli', 'moehren', 'blumenkohl', 'mais', 'erbsen', 'bohnen', 'kuerbis'],
+    Sahne: ['brokkoli', 'moehren', 'blumenkohl', 'erbsen', 'kohlrabi', 'spitzkohl', 'zuckerschoten'],
+    Kokos: ['brokkoli', 'moehren', 'blumenkohl', 'erbsen', 'zuckerschoten', 'spitzkohl', 'kuerbis'],
+    Asia: ['brokkoli', 'moehren', 'erbsen', 'bohnen', 'spitzkohl', 'zuckerschoten', 'mais'],
+    'Gemüsecreme': ['brokkoli', 'moehren', 'blumenkohl', 'erbsen', 'mais']
   };
-  const oddPair = (s, base, form) => (ODD[s.family] || []).includes(base) && !(s.family === 'Joghurt' && (form === 'salat' || form === 'wrap'));
+  const NOT_IN_WRAP = ['bohnen', 'erbsen', 'blumenkohl'];
 
   // Ersetzt nur offene Felder. Bevorzugt Bausteine aus derselben Würzwelt.
   function roll(sel, world, rnd = Math.random) {
@@ -67,35 +83,32 @@
     const fitting = (list, w) => { const hit = list.filter(x => !w || !x.worlds.length || x.worlds.includes(w)); return hit.length ? hit : list; };
     const wanted = world || '';
     if (!s.base) {
-      const p = find(B.PROTEINS, s.protein);
-      s.base = pick(fitting(B.BASES.filter(b => (!p || p.forms.some(f => b.forms.includes(f))) && (!s.form || b.forms.includes(s.form))
-        && !(wanted === 'asia' && ODD.Asia.includes(b.id))), wanted)).id;
+      s.base = pick(fitting(B.BASES.filter(b => allowedForms({ ...s, base: b.id }).some(f => !s.form || f === s.form)), wanted)).id;
     }
     const b = find(B.BASES, s.base);
     if (s.protein === undefined) {
-      s.protein = pick(fitting(B.PROTEINS.filter(p => p.forms.some(f => b.forms.includes(f) && (!s.form || f === s.form))), wanted)).id;
+      s.protein = pick(fitting(B.PROTEINS.filter(p => allowedForms({ ...s, protein: p.id }).some(f => !s.form || f === s.form)), wanted)).id;
     }
     if (!s.form) s.form = pick(allowedForms(s));
-    // Würzwelt der Soße gibt die Richtung für den Rest vor
     if (s.sauce === undefined) {
-      const open = B.SAUCES.filter(x => sauceAllowed(x, s.form) && !oddPair(x, s.base, s.form));
+      const open = B.SAUCES.filter(x => sauceAllowed(x, s));
+      // Gewünschte Richtung zuerst, sonst eine, die zur Basis passt
       const w = wanted || (b.worlds.length ? pick(b.worlds) : '');
-      s.sauce = pick(fitting(open, w)).id;
+      s.sauce = open.length ? pick(fitting(open, w)).id : '';
     }
     const sauce = find(B.SAUCES, s.sauce);
     const mood = wanted || (sauce ? sauce.worlds[0] : b.worlds[0]) || '';
     if (!s.veg.length) {
-      const first = pick(fitting(B.VEG.filter(v => vegAllowed(v, s.form)), mood));
-      s.veg = [first.id];
+      const open = B.VEG.filter(v => vegAllowed(v, s.form) && !(s.form === 'wrap' && NOT_IN_WRAP.includes(v.id)));
+      const matching = sauce && VEG_FOR[sauce.family] ? open.filter(v => VEG_FOR[sauce.family].includes(v.id)) : open;
+      s.veg = [pick(fitting(matching, mood)).id];
     }
     if (!s.toppings.length) {
-      const open = B.TOPPINGS.filter(t => toppingAllowed(t, s) && !(t.id === 'parmesan' && sauce && sauce.family === 'Asia'));
-      const crunch = pick(fitting(open.filter(t => t.group === 'knusprig'), mood));
       // Beim schnellen Würfeln keine Pickles mit langer Ziehzeit
-      const fresh = pick(fitting(open.filter(t => t.group === 'frisch'), mood));
-      s.toppings = [crunch.id, fresh.id];
+      const open = B.TOPPINGS.filter(t => toppingAllowed(t, s));
+      s.toppings = ['knusprig', 'frisch'].map(g => open.filter(t => t.group === g)).filter(l => l.length).map(l => pick(fitting(l, mood)).id);
     }
-    return s;
+    return clean(s);
   }
 
   /* ---------- Rezept zusammensetzen ---------- */
@@ -220,7 +233,7 @@
       }
       case 'ofen': return `Alles anrichten${p.sauce ? ' und die Soße dazugeben' : ''}.${extra}`;
       case 'wrap': return `${p.base.id === 'wraps' ? 'Wraps' : 'Fladen'} ${p.sauce ? 'mit Soße bestreichen, ' : 'mit '}${p.sauce ? 'mit ' : ''}allem belegen und einrollen.${p.tops.length ? ' Toppings mit hineingeben.' : ''}`;
-      case 'salat': return `${p.base.name} und alles Gegarte lauwarm abkühlen lassen, ${p.sauce ? 'mit dem Dressing mischen' : 'mit Öl, Zitronensaft, Salz und Pfeffer mischen'}${p.protein ? ', ' + p.protein.name + ' darauf anrichten' : ''}.${extra}`;
+      case 'salat': return `${['nudeln', 'dinkel'].includes(p.base.id) ? 'Nudeln kalt abschrecken, damit sie nicht warm in die Soße kommen. ' : ''}${p.base.name} und alles Gegarte ${['nudeln', 'dinkel'].includes(p.base.id) ? 'abgekühlt' : 'lauwarm abkühlen lassen,'} ${p.sauce ? 'mit dem Dressing mischen' : 'mit Öl, Zitronensaft, Salz und Pfeffer mischen'}${p.protein ? ', ' + p.protein.name + ' darauf anrichten' : ''}.${extra}`;
       default: return `Alles getrennt auf dem Teller anrichten${p.sauce ? ', Soße dazu' : ''}.${extra}`;
     }
   }
@@ -288,9 +301,12 @@
   function build(sel) {
     const p = plan(sel);
     const t = timeline(p);
-    const main = p.protein ? p.protein.title || p.protein.name : names(p.vegs.map(v => v.name));
+    const word = x => (p.form === 'salat' && x.dative) || x.title || x.name;
+    const main = p.protein ? word(p.protein) : names(p.vegs.map(word));
     const baseName = p.base.title || p.base.name;
-    const title = (main ? `${main} mit ${baseName}` : baseName) + (p.sauce ? (main ? ' und ' : ' mit ') + p.sauce.name : '');
+    const title = p.form === 'salat'
+      ? p.base.saladName + (main ? ` mit ${main}` : '') + (p.sauce ? (main ? ' und ' : ' mit ') + p.sauce.name : '')
+      : (main ? `${main} mit ${baseName}` : baseName) + (p.sauce ? (main ? ' und ' : ' mit ') + p.sauce.name : '');
     const groups = [
       [p.base.name, p.base.ing],
       p.protein && [p.protein.name, p.protein.ing],

@@ -53,7 +53,7 @@
       case 'base': return '<h2>Welche Basis?</h2>' + tiles(B.BASES, is('base'));
       case 'protein': {
         const base = K.find(B.BASES, sel.base);
-        const open = B.PROTEINS.filter(p => !base || p.forms.some(f => base.forms.includes(f)));
+        const open = B.PROTEINS.filter(p => !base || K.allowedForms({ base: base.id, protein: p.id }).length);
         return '<h2>Welches Protein?</h2>' + tiles(open, is('protein')) + none('protein', 'Ohne Protein');
       }
       case 'form': return '<h2>Was für ein Gericht?</h2><div class="tiles wide">' +
@@ -61,7 +61,7 @@
       case 'veg': return `<h2>Gemüse <span class="muted">bis zu ${K.MAX_VEG}</span></h2>` +
         tiles(B.VEG.filter(v => K.vegAllowed(v, sel.form)), is('veg'));
       case 'sauce': {
-        const open = B.SAUCES.filter(s => K.sauceAllowed(s, sel.form));
+        const open = B.SAUCES.filter(s => K.sauceAllowed(s, sel));
         return '<h2>Welche Soße?</h2>' + [...new Set(open.map(s => s.family))].map(f =>
           `<h3>${esc(f)}</h3>` + tiles(open.filter(s => s.family === f), is('sauce'), s => `ca. ${s.min} Min.`)).join('') +
           '<h3></h3>' + none('sauce', 'Ohne Soße');
@@ -69,7 +69,7 @@
       default: {
         const open = B.TOPPINGS.filter(t => K.toppingAllowed(t, sel));
         return `<h2>Toppings <span class="muted">bis zu ${K.MAX_TOP}</span></h2><p class="muted">Faustregel: einmal knusprig, einmal frisch oder sauer.</p>` +
-          [['knusprig', 'Knusprig'], ['frisch', 'Frisch'], ['wuerzig', 'Würzig & sauer']].map(([g, n]) =>
+          [['knusprig', 'Knusprig'], ['frisch', 'Frisch'], ['wuerzig', 'Würzig & sauer']].filter(([g]) => open.some(t => t.group === g)).map(([g, n]) =>
             `<h3>${n}</h3>` + tiles(open.filter(t => t.group === g), is('toppings'))).join('');
       }
     }
@@ -122,9 +122,17 @@
 
   // Unpassendes entfernen und unter einer Stunde bleiben
   function trim() {
-    const { sel: next, removed } = K.fit(K.clean(sel));
+    const before = sel;
+    const cleaned = K.clean(sel);
+    const { sel: next, removed } = K.fit(cleaned);
     sel = next;
-    if (removed.length) window.RezepteApp.toast(`${removed.join(', ')} entfernt, sonst dauert es über 60 Min.`);
+    const gone = [
+      before.protein && !cleaned.protein && K.find(B.PROTEINS, before.protein).name,
+      before.sauce && !cleaned.sauce && K.find(B.SAUCES, before.sauce).name,
+      ...before.toppings.filter(id => !cleaned.toppings.includes(id)).map(id => K.find(B.TOPPINGS, id).name)
+    ].filter(Boolean);
+    const notes = [gone.length && `${gone.join(', ')} passt nicht mehr dazu`, removed.length && `${removed.join(', ')} entfernt, sonst über 60 Min.`].filter(Boolean);
+    if (notes.length) window.RezepteApp.toast(notes.join('. ') + '.');
   }
 
   function choose(id) {
