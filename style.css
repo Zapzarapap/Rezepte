@@ -61,6 +61,28 @@ form label small { font-weight: 400; color: var(--muted); display: block; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px 16px; margin-top: 14px; }
 .panel h2 { margin-top: 14px; }
+.discover { display: block; background: var(--accent); color: var(--on-accent); border-radius: 14px; padding: 12px 16px; margin: 4px 0 12px; }
+.discover strong { display: block; font: 700 1.2rem Georgia, serif; }
+.discover span { font-size: .9rem; }
+.steps { position: relative; display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; }
+.steps button { flex: 1 0 auto; flex-direction: column; min-width: 76px; max-width: 150px; padding: 4px 10px; font-size: .85rem; }
+.steps small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.steps [aria-current] { border: 2px solid var(--accent); font-weight: 700; }
+button:disabled { opacity: .4; cursor: default; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.tiles.wide { grid-template-columns: 1fr; }
+.tiles button { flex-direction: column; min-height: 64px; border-radius: 12px; overflow-wrap: anywhere; hyphens: auto; }
+.tiles small { color: var(--muted); font-size: .8rem; }
+.tiles button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.tiles button[aria-pressed=true] small { color: inherit; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+.bar button { flex: 1; max-width: 360px; }
+.checkrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.checkrow span { border-radius: 10px; padding: 6px 12px; border: 1px solid var(--line); }
+.checkrow .ok { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.checkrow .miss { border-style: dashed; color: var(--muted); }
+.labels .time { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.timeline em { display: block; font-size: .8rem; color: var(--muted); font-style: normal; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); max-width: 500px; margin: auto;
   background: var(--text); color: var(--bg); border-radius: 10px; padding: 12px 16px; display: none; z-index: 5; }
 #toast.show { display: block; }

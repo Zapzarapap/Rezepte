@@ -13,6 +13,7 @@
   const picked = new Set();      // gewählte Tags
   const session = {};            // abgehakte Zeilen und Portionen je Rezept
   let dirty = false, lastHash = '';
+  let draft = null;              // Vorschlag aus "Entdecken"
 
   function load() {
     const raw = localStorage.getItem(KEY);
@@ -70,6 +71,7 @@
     if (group && !groups().includes(group)) group = '';
     view.innerHTML = `<header><h1 class="grow">Rezepte</h1><a class="btn" href="#/daten">Import / Export</a></header>` +
       (broken ? `<p class="danger">Die gespeicherten Daten waren nicht lesbar. Eine Kopie liegt im Browserspeicher unter "${KEY}.defekt". Importiere dein letztes Backup.</p>` : '') +
+      `<a class="discover" href="#/entdecken/base"><strong>Entdecken</strong><span>Neues Gericht zusammenklicken oder würfeln</span></a>` +
       (recipes.length ? `<input type="search" id="q" placeholder="Rezept, Zutat oder Tag suchen" aria-label="Suchen" value="${esc(query)}">
         <div class="chips" id="groups"></div><div class="chips tags" id="tags" aria-label="Nach Tags filtern"></div><div id="list"></div>`
         : `<div class="empty"><h2>Noch keine Rezepte</h2><p class="muted">Leg ein Rezept an oder importiere eine Datei.</p>
@@ -168,8 +170,8 @@
     form.querySelectorAll('[data-add]').forEach(b => b.setAttribute('aria-pressed', on.includes(b.dataset.add)));
   }
 
-  function renderEditor(r) {
-    const v = r || { title: '', category: '', servings: '', time: '', effort: '', hint: '', tags: '', ingredients: '', steps: '', notes: '' };
+  function renderEditor(r, draft) {
+    const v = r || draft || { title: '', category: '', servings: '', time: '', effort: '', hint: '', tags: '', ingredients: '', steps: '', notes: '' };
     const field = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(v[name])}" ${extra}></label>`;
     const area = (name, label, hint, rows) => `<label>${label}<small>${hint}</small><textarea name="${name}" rows="${rows}">${esc(v[name])}</textarea></label>`;
     view.innerHTML = `<header><a class="btn" href="${r ? '#/r/' + r.id : '#/'}">‹ Abbrechen</a><span class="grow"></span><button class="primary" form="edit">Speichern</button></header>
@@ -290,7 +292,7 @@
 
   let lock = null;
   async function wake() {
-    const wanted = location.hash.startsWith('#/r/') && document.visibilityState === 'visible';
+    const wanted = (location.hash.startsWith('#/r/') || location.hash === '#/entdecken/rezept') && document.visibilityState === 'visible';
     try {
       if (wanted && (!lock || lock.released) && navigator.wakeLock) lock = await navigator.wakeLock.request('screen');
       else if (!wanted && lock) { await lock.release(); lock = null; }
@@ -305,7 +307,8 @@
     const r = recipes.find(x => x.id === id);
     if (page === 'r' && r) renderRecipe(r);
     else if (page === 'bearbeiten' && r) renderEditor(r);
-    else if (page === 'neu') renderEditor();
+    else if (page === 'neu') { renderEditor(null, draft); dirty = !!draft; draft = null; }
+    else if (page === 'entdecken') Entdecken.show(id, d => { draft = d; location.hash = '#/neu'; });
     else if (page === 'daten') renderData();
     else renderHome();
     lastHash = location.hash;
@@ -353,7 +356,7 @@
     const li = e.target.closest('.check li');
     if (li) {
       li.classList.toggle('done');
-      session[id].done[li.classList.contains('done') ? 'add' : 'delete'](li.dataset.key);
+      if (session[id]) session[id].done[li.classList.contains('done') ? 'add' : 'delete'](li.dataset.key);
       return;
     }
     const b = e.target.closest('button');
@@ -391,6 +394,7 @@
     if (files.length) await importFiles(files);
   });
 
+  window.RezepteApp = { toast };
   load();
   route();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
