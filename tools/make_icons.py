@@ -106,7 +106,7 @@ RIBBON = ["#1f3d2e", "#2f6a4a", "#4a9a52"]
 
 
 def book32(background=True):
-    """Geschlossenes Rezeptbuch: roter Einband, Papierschnitt, Lesebändchen, kleiner Topf."""
+    """Rezeptbuch von vorn: roter Einband mit Topf-Schild, Goldlinien, Lesebändchen unten."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     if background:
         for y in range(32):
@@ -116,71 +116,56 @@ def book32(background=True):
     def px(x, y, c):
         img.putpixel((x, y), rgba(c))
 
-    # Schatten
-    for x in range(9, 29):
-        px(x, 30, SHADOW)
+    # Schatten unter dem Buch
+    for x in range(7, 26):
+        px(x, 28, SHADOW)
 
-    # Seiten (hinten)
-    pages = rrect(8, 5, 28, 29, 1)
-    pages = {(x, y) for (x, y) in pages if x <= 27 and y <= 28}
-    shape(img, pages, POT)
-    for (x, y) in pages:
-        px(x, y, PAPER[2])
-    for y in range(6, 28):
-        px(25, y, PAPER[1] if y % 2 else PAPER[2])
-        px(26, y, PAPER[2] if y % 2 else PAPER[1])
-    for x in range(9, 27):
-        px(x, 26, PAPER[1] if x % 2 else PAPER[2])
-        px(x, 27, PAPER[2] if x % 2 else PAPER[1])
-    for (x, y) in pages:  # Outline
-        if (x + 1, y) not in pages or (x, y + 1) not in pages:
-            px(x, y, POT[0])
-
-    # Lesebändchen
-    for y in range(28, 31):
-        px(20, y, RIBBON[1]); px(21, y, RIBBON[2])
-    px(20, 31, RIBBON[0]); px(21, 31, RIBBON[0])
-
-    # Einband
-    cover = rrect(6, 3, 24, 25, 1)
+    # Einband (x 6..25, y 3..26) mit Rücken links
+    cover = rrect(6, 3, 26, 27, 1)
     shape(img, cover, POT)
-    for y in range(4, 26):  # Rücken
-        px(7, y, POT[1]); px(8, y, POT[1]); px(9, y, POT[3] if y % 5 == 0 else POT[2])
-        px(10, y, POT[1]) if False else None
     for y in range(4, 26):
-        px(9, y, POT[0] if False else POT[1])
-    for y in (7, 22):  # Rückenbünde
-        for x in (7, 8):
-            px(x, y, GOLD)
+        px(7, y, POT[1]); px(8, y, POT[1]); px(9, y, POT[0])
+    for y in (7, 22):  # goldene Rückenbünde
+        px(7, y, GOLD); px(8, y, GOLD)
 
-    # Schild mit Topf
-    plaque = rrect(11, 6, 22, 19, 1)
+    # Schild mit Topf (x 11..23, Mitte 17)
+    plaque = rrect(11, 6, 24, 19, 1)
     for (x, y) in plaque:
         px(x, y, PAPER[2])
     for (x, y) in plaque:
         if (x - 1, y) not in plaque or (x + 1, y) not in plaque or (x, y - 1) not in plaque or (x, y + 1) not in plaque:
             px(x, y, GOLD)
-    for (x, y) in ((15, 8), (15, 9), (16, 7), (18, 8), (19, 9), (19, 7)):
+    for (x, y) in ((16, 8), (16, 9), (18, 7), (18, 8)):
         px(x, y, STEAM[0])
-    px(16, 10, POT[1]); px(17, 10, POT[1])
-    for x in range(14, 20):
+    for x in (16, 17, 18):
+        px(x, 10, POT[1])
+    for x in range(15, 20):
         px(x, 11, POT[2])
-    for x in range(13, 21):
+    for x in range(14, 21):
         px(x, 12, POT[2])
-    for x in range(12, 22):
+    for x in range(13, 22):
         px(x, 13, POT[1])
     for y in (14, 15):
-        for x in range(13, 21):
+        for x in range(14, 21):
             px(x, y, POT[2])
-    for x in range(13, 21):
+    for x in range(14, 21):
         px(x, 16, POT[1])
-    px(14, 11, POT[3]); px(13, 14, POT[3])
-    px(12, 14, IRON[2]); px(21, 14, IRON[2])
+    px(15, 11, POT[3]); px(14, 14, POT[3])
+    px(13, 14, IRON[2]); px(21, 14, IRON[2])
+
     # Goldene Zierlinien
-    for x in range(12, 22):
+    for x in range(12, 23):
         px(x, 21, GOLD)
-    for x in range(14, 20):
+    for x in range(14, 21):
         px(x, 23, GOLD)
+
+    # Lesebändchen unten heraushängend, Ende mit Kerbe
+    for y in range(27, 31):
+        px(21, y, RIBBON[1]); px(22, y, RIBBON[2])
+    px(21, 31, RIBBON[0]); px(22, 31, RIBBON[0])
+    px(21, 30, RIBBON[0]); px(22, 30, RIBBON[1])
+    for y in range(27, 30):
+        px(20, y, RIBBON[0])
     return img
 
 
