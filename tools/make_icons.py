@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Erzeugt das App-Logo der Rezepte-App (Pixel-Art, 32x32, nur ganzzahlig hochskaliert).
+
+Aufruf: python3 -I tools/make_icons.py   (braucht Pillow)
+
+Stil wie Wurzelwerk und Pixelhabit: Motiv mittig auf Creme, dunkle Outline,
+Licht oben links, ein Bodenstreifen. Motiv: gusseiserner Schmortopf mit Dampf.
+
+Schreibt nach icons/: favicon.svg, icon-32.png, apple-touch-icon.png (180),
+icon-192.png, icon-512.png, icon-maskable-512.png
+"""
+import os
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "icons")
+
+BG = "#f3ead8"
+BG2 = "#e6d6b8"
+SHADOW = "#cdbb97"
+POT = ["#4a1d1a", "#8a3526", "#c4533a", "#e57a52", "#f6b088"]  # Outline, Schatten, Fläche, Licht, Glanz
+IRON = ["#1c1210", "#2a1c18", "#3e2a22", "#563a2c", "#6e5040"]  # Griffe, Knauf
+STEAM = ["#c2b697", "#ddd2ba"]
+
+
+def rgba(h):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+
+
+def rrect(x0, y0, x1, y1, r):
+    """Gefülltes Rechteck [x0,x1)x[y0,y1) mit pixeligen Ecken (Radius r)."""
+    pts = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            dx = max(x0 + r - 1 - x, 0, x - (x1 - r))
+            dy = max(y0 + r - 1 - y, 0, y - (y1 - r))
+            if dx * dx + dy * dy <= r * r - (1 if r > 1 else 0):
+                pts.add((x, y))
+    return pts
+
+
+def shape(img, pts, ramp, outline=True):
+    if outline:
+        for (x, y) in pts:
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (x + d[0], y + d[1])
+                if q not in pts and 0 <= q[0] < 32 and 0 <= q[1] < 32:
+                    img.putpixel(q, rgba(ramp[0]))
+    for (x, y) in pts:
+        tone = 2
+        if (x, y - 1) not in pts or (x - 1, y) not in pts:
+            tone = 3
+        elif (x, y + 1) not in pts or (x + 1, y) not in pts:
+            tone = 1
+        img.putpixel((x, y), rgba(ramp[tone]))
+
+
+def pot32(background=True):
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    if background:
+        for y in range(32):
+            for x in range(32):
+                img.putpixel((x, y), rgba(BG2 if y >= 26 else BG))
+
+    # Schatten unter dem Topf
+    for x in range(7, 26):
+        img.putpixel((x, 26), rgba(SHADOW))
+
+    # Griffe (hinter dem Körper)
+    handle = rrect(2, 18, 7, 21, 1) | rrect(25, 18, 30, 21, 1)
+    shape(img, handle, IRON)
+
+    # Körper und Deckel
+    body = rrect(5, 15, 27, 26, 4)
+    shape(img, body, POT)
+    lid = rrect(7, 10, 25, 16, 3)
+    shape(img, lid, POT)
+    # Rand zwischen Deckel und Körper
+    for x in range(7, 25):
+        img.putpixel((x, 15), rgba(POT[1]))
+    # Glanz oben links auf dem Körper und dem Deckel
+    for (x, y) in ((7, 18), (7, 19), (8, 18), (9, 11), (10, 11), (8, 12)):
+        img.putpixel((x, y), rgba(POT[4]))
+
+    # Knauf
+    knob = rrect(14, 7, 18, 10, 1)
+    shape(img, knob, POT)
+    img.putpixel((14, 8), rgba(POT[4]))
+
+    # Dampf: zwei Schwaden
+    def wisp(x, y0, n):
+        for i in range(n):
+            dx = (0, 1, 1, 0, -1, -1)[i % 6]
+            img.putpixel((x + dx, y0 + i), rgba(STEAM[0]))
+            img.putpixel((x + dx + 1, y0 + i), rgba(STEAM[1]))
+
+    wisp(11, 1, 6)
+    wisp(19, 0, 6)
+    return img
+
+
+def place(size, scale, background=True):
+    small = pot32(background)
+    big = small.resize((32 * scale, 32 * scale), Image.NEAREST)
+    canvas = Image.new("RGBA", (size, size), rgba(BG) if background else (0, 0, 0, 0))
+    off = (size - 32 * scale) // 2
+    if background:  # Bodenstreifen bis zum Rand fortsetzen
+        canvas.paste(rgba(BG2), (0, off + 26 * scale, size, size))
+    canvas.alpha_composite(big, (off, off))
+    return canvas
+
+
+def favicon_svg(img):
+    rects = []
+    for y in range(32):
+        x = 0
+        while x < 32:
+            c = img.getpixel((x, y))
+            w = 1
+            while x + w < 32 and img.getpixel((x + w, y)) == c:
+                w += 1
+            if c[3]:
+                rects.append(f'<rect x="{x}" y="{y}" width="{w}" height="1" fill="#{c[0]:02x}{c[1]:02x}{c[2]:02x}"/>')
+            x += w
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">'
+            + "".join(rects) + "</svg>\n")
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    base = pot32()
+    base.save(os.path.join(OUT, "icon-32.png"))
+    with open(os.path.join(OUT, "favicon.svg"), "w") as f:
+        f.write(favicon_svg(base))
+    place(180, 5).save(os.path.join(OUT, "apple-touch-icon.png"))
+    place(192, 5).save(os.path.join(OUT, "icon-192.png"))
+    place(512, 14).save(os.path.join(OUT, "icon-512.png"))
+    place(512, 12).save(os.path.join(OUT, "icon-maskable-512.png"))  # Motiv in der Safe-Zone
+    print("Icons ->", os.path.relpath(OUT, ROOT))
+
+
+if __name__ == "__main__":
+    main()
