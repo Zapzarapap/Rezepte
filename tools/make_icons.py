@@ -4,7 +4,7 @@
 Aufruf: python3 -I tools/make_icons.py   (braucht Pillow)
 
 Stil wie Wurzelwerk und Pixelhabit: Motiv mittig auf Creme, dunkle Outline,
-Licht oben links, ein Bodenstreifen. Motiv: gusseiserner Schmortopf mit Dampf.
+Licht oben links, ein Bodenstreifen. Motiv: Rezeptbuch mit Topf auf dem Einband (MOTIV = "pot" zeichnet stattdessen den Schmortopf).
 
 Schreibt nach icons/: favicon.svg, icon-32.png, apple-touch-icon.png (180),
 icon-192.png, icon-512.png, icon-maskable-512.png
@@ -100,8 +100,95 @@ def pot32(background=True):
     return img
 
 
+PAPER = ["#8a7a5c", "#d9cdb4", "#f6efe0"]
+GOLD = "#e8c98a"
+RIBBON = ["#1f3d2e", "#2f6a4a", "#4a9a52"]
+
+
+def book32(background=True):
+    """Geschlossenes Rezeptbuch: roter Einband, Papierschnitt, Lesebändchen, kleiner Topf."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    if background:
+        for y in range(32):
+            for x in range(32):
+                img.putpixel((x, y), rgba(BG2 if y >= 26 else BG))
+
+    def px(x, y, c):
+        img.putpixel((x, y), rgba(c))
+
+    # Schatten
+    for x in range(9, 29):
+        px(x, 30, SHADOW)
+
+    # Seiten (hinten)
+    pages = rrect(8, 5, 28, 29, 1)
+    pages = {(x, y) for (x, y) in pages if x <= 27 and y <= 28}
+    shape(img, pages, POT)
+    for (x, y) in pages:
+        px(x, y, PAPER[2])
+    for y in range(6, 28):
+        px(25, y, PAPER[1] if y % 2 else PAPER[2])
+        px(26, y, PAPER[2] if y % 2 else PAPER[1])
+    for x in range(9, 27):
+        px(x, 26, PAPER[1] if x % 2 else PAPER[2])
+        px(x, 27, PAPER[2] if x % 2 else PAPER[1])
+    for (x, y) in pages:  # Outline
+        if (x + 1, y) not in pages or (x, y + 1) not in pages:
+            px(x, y, POT[0])
+
+    # Lesebändchen
+    for y in range(28, 31):
+        px(20, y, RIBBON[1]); px(21, y, RIBBON[2])
+    px(20, 31, RIBBON[0]); px(21, 31, RIBBON[0])
+
+    # Einband
+    cover = rrect(6, 3, 24, 25, 1)
+    shape(img, cover, POT)
+    for y in range(4, 26):  # Rücken
+        px(7, y, POT[1]); px(8, y, POT[1]); px(9, y, POT[3] if y % 5 == 0 else POT[2])
+        px(10, y, POT[1]) if False else None
+    for y in range(4, 26):
+        px(9, y, POT[0] if False else POT[1])
+    for y in (7, 22):  # Rückenbünde
+        for x in (7, 8):
+            px(x, y, GOLD)
+
+    # Schild mit Topf
+    plaque = rrect(11, 6, 22, 19, 1)
+    for (x, y) in plaque:
+        px(x, y, PAPER[2])
+    for (x, y) in plaque:
+        if (x - 1, y) not in plaque or (x + 1, y) not in plaque or (x, y - 1) not in plaque or (x, y + 1) not in plaque:
+            px(x, y, GOLD)
+    for (x, y) in ((15, 8), (15, 9), (16, 7), (18, 8), (19, 9), (19, 7)):
+        px(x, y, STEAM[0])
+    px(16, 10, POT[1]); px(17, 10, POT[1])
+    for x in range(14, 20):
+        px(x, 11, POT[2])
+    for x in range(13, 21):
+        px(x, 12, POT[2])
+    for x in range(12, 22):
+        px(x, 13, POT[1])
+    for y in (14, 15):
+        for x in range(13, 21):
+            px(x, y, POT[2])
+    for x in range(13, 21):
+        px(x, 16, POT[1])
+    px(14, 11, POT[3]); px(13, 14, POT[3])
+    px(12, 14, IRON[2]); px(21, 14, IRON[2])
+    # Goldene Zierlinien
+    for x in range(12, 22):
+        px(x, 21, GOLD)
+    for x in range(14, 20):
+        px(x, 23, GOLD)
+    return img
+
+
+MOTIV = "book"
+
+
 def place(size, scale, background=True):
-    small = pot32(background)
+    small = (book32 if MOTIV == "book" else pot32)(background)
     big = small.resize((32 * scale, 32 * scale), Image.NEAREST)
     canvas = Image.new("RGBA", (size, size), rgba(BG) if background else (0, 0, 0, 0))
     off = (size - 32 * scale) // 2
@@ -129,7 +216,7 @@ def favicon_svg(img):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    base = pot32()
+    base = book32() if MOTIV == "book" else pot32()
     base.save(os.path.join(OUT, "icon-32.png"))
     with open(os.path.join(OUT, "favicon.svg"), "w") as f:
         f.write(favicon_svg(base))
