@@ -1,5 +1,5 @@
 /* Offline-Cache: online immer die neueste Version, offline die gespeicherte */
-const CACHE = 'rezeptbuch-v7';
+const CACHE = 'rezeptbuch-v8';
 const FILES = ['./', 'index.html', 'style.css', 'data.js', 'bausteine.js', 'baukasten.js', 'entdecken.js', 'app.js', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

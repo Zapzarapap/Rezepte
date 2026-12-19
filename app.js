@@ -1,7 +1,9 @@
-/* Oberfläche und Speicherung (localStorage, nur auf diesem Gerät) */
+/* Oberfläche und Speicherung (localStorage auf diesem Gerät, optional Geräte-Sync) */
 (() => {
   'use strict';
   const KEY = 'rezeptbuch.v1';
+  const SYNC_KEY = 'rezeptbuch.sync';
+  const SYNC_URL = 'https://rezepte-sync.justmyshittyaccoounts.workers.dev';
   const view = document.getElementById('view');
   const fileInput = document.getElementById('file');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,6 +17,9 @@
   let dirty = false, lastHash = '';
   let filterOpen = false;
   let draft = null;              // Vorschlag aus "Entdecken"
+  let cfg = {};                  // Sync-Einstellungen: { code, last }
+  try { cfg = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { cfg = {}; }
+  let syncing = false, again = false, applying = false, syncTimer = 0, syncError = '';
 
   function load() {
     const raw = localStorage.getItem(KEY);
@@ -31,6 +36,9 @@
   }
 
   function save(next = recipes, nextMeta = { ...meta, changed: Date.now() }) {
+    // Gelöschte Rezepte merken, damit der Sync die Löschung auf andere Geräte überträgt
+    const gone = recipes.filter(r => !next.some(x => x.id === r.id));
+    if (gone.length) nextMeta = { ...nextMeta, deleted: { ...Object.fromEntries(gone.map(r => [r.id, Date.now()])), ...nextMeta.deleted } };
     try {
       localStorage.setItem(KEY, JSON.stringify({ recipes: next, meta: nextMeta }));
     } catch (e) {
@@ -39,6 +47,7 @@
     }
     recipes = next; meta = nextMeta;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (!applying && cfg.code) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), 2000); }
     return true;
   }
 
@@ -225,7 +234,128 @@
       <section class="panel"><h2>Gesamte Sammlung (${recipes.length})</h2>
         <p class="muted">Letztes Backup: ${date(meta.backup)}${stale ? '. Seitdem gibt es nicht gesicherte Änderungen.' : ''}</p>
         <div class="row"><button class="primary" data-act="json">Backup (JSON)</button><button data-act="md">Markdown</button><button data-act="pdf">PDF / Drucken</button></div></section>
-      <p class="muted">Die Rezepte liegen nur in diesem Browser. Wenn du Websitedaten löschst, sind sie weg. Sichere die Sammlung nach Änderungen als JSON.</p>`;
+      ${syncPanel()}
+      <p class="muted">Ohne Geräte-Sync liegen die Rezepte nur in diesem Browser. Wenn du Websitedaten löschst, sind sie dort weg. Sichere die Sammlung nach Änderungen als JSON.</p>`;
+  }
+
+  /* ---------- Geräte-Sync (kleiner Cloudflare-Worker, ein geheimer Code pro Sammlung) ---------- */
+
+  const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';   // 31 Zeichen, ohne verwechselbare
+  const cleanCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const showCode = c => c.match(/.{1,5}/g).join('-');
+
+  function newCode() {
+    let out = '';
+    while (out.length < 40) {
+      for (const b of crypto.getRandomValues(new Uint8Array(64))) if (b < 248 && out.length < 40) out += ALPHABET[b % 31];
+    }
+    return out;
+  }
+
+  const saveCfg = () => localStorage.setItem(SYNC_KEY, JSON.stringify(cfg));
+
+  function syncPanel() {
+    if (!cfg.code) {
+      return `<section class="panel"><h2>Geräte-Sync</h2>
+        <p>Hält deine Rezepte auf mehreren Geräten gleich. Verbunden wird nur über einen langen geheimen Code.</p>
+        <div class="row"><button class="primary" data-act="sync-new">Neuen Code erzeugen</button><button data-act="sync-join">Vorhandenen Code eingeben</button></div></section>`;
+    }
+    const status = syncError ? `Fehler: ${esc(syncError)}` : `Zuletzt synchronisiert: ${cfg.last ? new Date(cfg.last).toLocaleString('de-DE') : 'noch nie'}`;
+    return `<section class="panel"><h2>Geräte-Sync</h2>
+      <p class="muted">${status}</p>
+      <div class="row"><button class="primary" data-act="sync-now">Jetzt synchronisieren</button><button data-act="sync-copy">Code kopieren</button><button class="danger" data-act="sync-off">Trennen</button></div>
+      <details><summary class="muted">Code anzeigen</summary><p class="notes">${esc(showCode(cfg.code))}</p></details>
+      <p class="muted">Mit dem Code verbindest du weitere Geräte. Wer ihn kennt, kann alle Rezepte lesen und ändern.</p></section>`;
+  }
+
+  async function syncApi(method, body) {
+    const res = await fetch(SYNC_URL, {
+      method,
+      headers: { 'X-Sync-Code': cfg.code, 'X-App': 'rezepte', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 409) return { conflict: true };
+    if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+    return json;
+  }
+
+  // Server-Stand holen, mit dem lokalen zusammenführen, lokal übernehmen und zurückschreiben
+  async function syncNow({ manual = false, join = false } = {}) {
+    if (!cfg.code) return;
+    if (syncing) { again = true; return; }
+    syncing = true;
+    let changedHere = false;
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const remote = await syncApi('GET');
+        if (join && attempt === 0 && !remote.data) {
+          toast('Unter diesem Code liegen noch keine Daten. Falls du dich vertippt hast: Sync trennen und neu eingeben.');
+        }
+        const local = { recipes: [...recipes], deleted: meta.deleted || {} };
+        const merged = RB.mergeData(local, remote.data || {});
+        const sameRecipes = JSON.stringify(merged.recipes) === JSON.stringify([...recipes].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)));
+        if (!sameRecipes || JSON.stringify(merged.deleted) !== JSON.stringify(meta.deleted || {})) {
+          applying = true;
+          try { save(merged.recipes, { ...meta, changed: sameRecipes ? meta.changed : Date.now(), deleted: merged.deleted }); } finally { applying = false; }
+          changedHere = changedHere || !sameRecipes;
+        }
+        if (remote.data && JSON.stringify(merged) === JSON.stringify(remote.data)) break;
+        const put = await syncApi('PUT', { data: merged, base: remote.updated_at });
+        if (!put.conflict) break;
+        if (attempt === 3) throw new Error('Gleichzeitige Änderungen, bitte nochmal versuchen');
+      }
+      cfg.last = Date.now(); saveCfg(); syncError = '';
+      if (manual) toast('Synchronisiert.');
+    } catch (e) {
+      syncError = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Keine Verbindung' : e.message;
+      if (manual) toast('Sync fehlgeschlagen: ' + syncError);
+    } finally {
+      syncing = false;
+      if (!dirty) { if (changedHere) route(); else if (location.hash === '#/daten') renderData(); }
+      if (again) { again = false; syncNow(); }
+    }
+  }
+
+  function askCode() {
+    return new Promise(resolve => {
+      const d = document.createElement('dialog');
+      d.innerHTML = `<h2>Sync-Code eingeben</h2><p class="notes">Den Code findest du auf dem anderen Gerät unter Import / Export. Die Rezepte dieses Geräts werden mit den gespeicherten zusammengeführt, nichts geht verloren.</p>
+        <form method="dialog"><input type="text" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Sync-Code">
+        <div class="row"><button type="button" data-cancel>Abbrechen</button><button value="ok" class="primary">Verbinden</button></div></form>`;
+      document.body.append(d);
+      d.querySelector('[data-cancel]').addEventListener('click', () => d.close(''));
+      d.addEventListener('close', () => {
+        const v = d.returnValue === 'ok' ? cleanCode(d.querySelector('input').value) : '';
+        d.remove(); resolve(v);
+      });
+      d.showModal();
+    });
+  }
+
+  async function syncAction(act) {
+    if (act === 'sync-new') {
+      cfg = { code: newCode() }; saveCfg(); syncError = '';
+      renderData();
+      const copy = await ask('Dein Sync-Code', showCode(cfg.code) + '\n\nSpeichere ihn jetzt, z. B. im Passwortmanager. Mit ihm verbindest du weitere Geräte. Wer ihn kennt, hat Zugriff auf alle Rezepte.', [['copy', 'Kopieren', 'primary']]);
+      if (copy) navigator.clipboard.writeText(showCode(cfg.code)).then(() => toast('Code kopiert.'), () => {});
+      await syncNow({ manual: true });
+    } else if (act === 'sync-join') {
+      const code = await askCode();
+      if (!code) return;
+      if (code.length < 32) return toast('Der Code ist zu kurz. Bitte komplett eingeben.');
+      cfg = { code }; saveCfg(); syncError = '';
+      await syncNow({ manual: true, join: true });
+    } else if (act === 'sync-now') {
+      await syncNow({ manual: true });
+    } else if (act === 'sync-copy') {
+      navigator.clipboard.writeText(showCode(cfg.code)).then(() => toast('Code kopiert.'), () => toast('Kopieren nicht möglich. Code unter "Code anzeigen" abschreiben.'));
+    } else if (act === 'sync-off') {
+      if (!await ask('Sync trennen?', 'Die Rezepte bleiben auf diesem Gerät. Die gespeicherte Kopie bleibt erhalten und lässt sich mit dem Code jederzeit wieder verbinden.', [['yes', 'Trennen', 'danger']])) return;
+      cfg = {}; localStorage.removeItem(SYNC_KEY); syncError = '';
+      renderData();
+    }
+    if (location.hash === '#/daten') renderData();
   }
 
   function download(name, content, type) {
@@ -303,6 +433,9 @@
       if (!sure) return;
       result = incoming.map(r => ({ ...r, id: r.id || RB.newId() }));
     }
+    // Früher gelöschte Rezepte, die wieder importiert werden, sollen der Sync nicht erneut löschen
+    const gone = meta.deleted || {};
+    result = result.map(r => (gone[r.id] >= r.updatedAt ? { ...r, updatedAt: Date.now() } : r));
     if (save(result)) {
       broken = false; group = ''; query = ''; picked.clear();
       toast('Import abgeschlossen.');
@@ -399,6 +532,7 @@
     const act = b.dataset.act;
     if (act === 'import') fileInput.click();
     else if (act === 'clear') { picked.clear(); renderList(); }
+    else if (act && act.startsWith('sync-')) syncAction(act);
     else if (act === 'md' || act === 'json' || act === 'pdf') exportFile(act, b.dataset.id);
     else if (act === 'less' || act === 'more') {
       const r = recipes.find(x => x.id === id);
@@ -418,7 +552,10 @@
   });
 
   window.RezepteApp = { toast };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+  addEventListener('online', () => syncNow());
   load();
   route();
+  syncNow();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -328,7 +328,34 @@
     });
   }
 
-  const api = { NO_CAT, OTHER, GROUPS, CATEGORIES, TAGS, TAG_GROUPS, groupOf, tagList, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine };
+  /* ---------- Sync: Stände zweier Geräte zusammenführen ---------- */
+
+  const TOMBSTONE_DAYS = 180;
+
+  // Pro Rezept gewinnt die neuere Fassung. Gelöschte Rezepte merkt sich "deleted" (id -> Zeitpunkt).
+  // Wurde ein Rezept nach dem Löschen erneut bearbeitet oder importiert, bleibt es erhalten.
+  function mergeData(a, b) {
+    const deleted = { ...(a.deleted || {}) };
+    for (const [id, t] of Object.entries(b.deleted || {})) deleted[id] = Math.max(deleted[id] || 0, Number(t) || 0);
+    const best = new Map();
+    for (const r of [...(a.recipes || []), ...(b.recipes || []).map(normalize)]) {
+      const cur = best.get(r.id);
+      if (!cur || r.updatedAt > cur.updatedAt) best.set(r.id, r);
+    }
+    const recipes = [];
+    for (const r of best.values()) {
+      if ((deleted[r.id] || 0) >= r.updatedAt) continue;
+      delete deleted[r.id];
+      recipes.push(r);
+    }
+    const limit = Date.now() - TOMBSTONE_DAYS * 864e5;
+    for (const id of Object.keys(deleted)) if (deleted[id] < limit) delete deleted[id];
+    // Feste Reihenfolge, damit gleiche Stände auf jedem Gerät gleich aussehen
+    recipes.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    return { recipes, deleted: Object.fromEntries(Object.entries(deleted).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))) };
+  }
+
+  const api = { NO_CAT, OTHER, GROUPS, CATEGORIES, TAGS, TAG_GROUPS, groupOf, tagList, compareCategories, newId, normalize, parseMarkdown, parseJSON, parseFile, unzip, toMarkdown, toJSON, groupName, scaleLine, mergeData };
   if (typeof module !== 'undefined') module.exports = api;
   else root.RB = api;
 })(this);
